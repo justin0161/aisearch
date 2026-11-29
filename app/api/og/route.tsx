@@ -45,16 +45,16 @@ export async function GET(req: NextRequest) {
             </div>
             <div style={{ display: "flex", flexDirection: "column", opacity: 0.7 }}>
               <div style={{ fontSize: 110, fontWeight: 800, lineHeight: 1 }}>{audit.competitor_score}</div>
-              <div style={{ fontSize: 32 }}>vs {audit.competitor_domain}</div>
+              <div style={{ fontSize: 32 }}>{audit.competitor_domain ? `vs ${audit.competitor_domain}` : "top competitor"}</div>
             </div>
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ fontSize: 76, fontWeight: 800, lineHeight: 1.05 }}>Does ChatGPT recommend you?</div>
-            <div style={{ fontSize: 36, marginTop: 16, opacity: 0.9 }}>Free instant GEO audit for ChatGPT, Perplexity & Gemini</div>
+            <div style={{ fontSize: 76, fontWeight: 800, lineHeight: 1.05 }}>Is your store the answer AI gives?</div>
+            <div style={{ fontSize: 36, marginTop: 16, opacity: 0.9 }}>Free AI search scan for e-commerce: ChatGPT, Perplexity, Gemini & Claude</div>
           </div>
         )}
-        <div style={{ display: "flex", fontSize: 28, opacity: 0.85 }}>The Moz for AI Search — check yours free</div>
+        <div style={{ display: "flex", fontSize: 28, opacity: 0.85 }}>The Moz for AI shopping search — scan your store free</div>
       </div>
     ),
     { width: 1200, height: 630 },

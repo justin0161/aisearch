@@ -3,24 +3,27 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { PublicAudit } from "@/lib/types";
-import AuditReport from "@/components/AuditReport";
+import StoreReport from "@/components/StoreReport";
+import { PlatformBadge } from "@/components/ui";
 
 const STEPS = [
-  "Crawling your homepage & robots.txt",
-  "Checking GPTBot, PerplexityBot, ClaudeBot & Google-Extended access",
-  "Asking AI engines 10 real buyer questions",
-  "Scoring brand vs competitor mentions",
-  "Mapping citation gaps & drafting your llms.txt",
+  { text: "Reading your store, products & robots.txt", platform: null },
+  { text: "Checking product data, reviews & policies", platform: null },
+  { text: "Asking ChatGPT what shoppers ask", platform: "openai" },
+  { text: "Asking Perplexity", platform: "perplexity" },
+  { text: "Asking Gemini", platform: "gemini" },
+  { text: "Asking Claude", platform: "claude" },
+  { text: "Finding your competitors & citation gaps", platform: null },
+  { text: "Building your action plan", platform: null },
 ];
 
 const STORAGE_KEY = "aisearch:last-scan";
 
-export default function Scanner({ signedIn = false }: { signedIn?: boolean }) {
+export default function Scanner({ signedIn = false, compact = false }: { signedIn?: boolean; compact?: boolean }) {
   const router = useRouter();
   const [domain, setDomain] = useState("");
   const [competitor, setCompetitor] = useState("");
-  const [category, setCategory] = useState("");
-  const [showCategory, setShowCategory] = useState(false);
+  const [showCompetitor, setShowCompetitor] = useState(false);
   const [running, setRunning] = useState(false);
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -37,14 +40,13 @@ export default function Scanner({ signedIn = false }: { signedIn?: boolean }) {
     return true;
   }
 
-  // Restore the last anonymous scan after a reload.
   useEffect(() => {
     if (signedIn) return;
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
       if (saved?.id && saved?.token) load(saved.id, saved.token);
     } catch {
-      /* ignore */
+      /* storage unavailable */
     }
   }, [signedIn]);
 
@@ -54,12 +56,12 @@ export default function Scanner({ signedIn = false }: { signedIn?: boolean }) {
     setRunning(true);
     setReport(null);
     setStep(0);
-    timer.current = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 2200);
+    timer.current = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 2600);
     try {
       const res = await fetch("/api/audit", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ domain, competitor, category: showCategory ? category : "" }),
+        body: JSON.stringify({ domain, competitor: showCompetitor ? competitor : "" }),
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "Scan failed");
@@ -71,11 +73,11 @@ export default function Scanner({ signedIn = false }: { signedIn?: boolean }) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ id: body.id, token: body.sessionToken }));
       } catch {
-        /* ignore */
+        /* storage unavailable */
       }
       setStep(STEPS.length);
       await load(body.id, body.sessionToken);
-      setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+      setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Scan failed");
     } finally {
@@ -86,44 +88,62 @@ export default function Scanner({ signedIn = false }: { signedIn?: boolean }) {
 
   return (
     <div>
-      <form onSubmit={submit} className="card mx-auto max-w-3xl p-4 text-left shadow-xl shadow-brand/10 sm:p-5">
-        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-          <div>
-            <label className="label" htmlFor="domain">Your website</label>
-            <input id="domain" className="input" placeholder="yourbrand.com" value={domain} onChange={(e) => setDomain(e.target.value)} required autoComplete="url" />
+      <form onSubmit={submit} className={`card mx-auto max-w-2xl text-left ${compact ? "p-3" : "p-3 shadow-2xl shadow-brand/15"}`}>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="relative flex-1">
+            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-soft">🛍️</span>
+            <input
+              id="domain"
+              className="input h-14 pl-11 text-base"
+              placeholder="yourstore.com"
+              value={domain}
+              onChange={(e) => setDomain(e.target.value)}
+              required
+              autoComplete="url"
+              aria-label="Your store's web address"
+            />
           </div>
-          <div>
-            <label className="label" htmlFor="competitor">Top competitor</label>
-            <input id="competitor" className="input" placeholder="competitor.com" value={competitor} onChange={(e) => setCompetitor(e.target.value)} required />
-          </div>
-          <button className="btn-primary h-[42px] px-6" disabled={running}>
-            {running ? "Scanning…" : "Run free scan →"}
+          <button className="btn-primary h-14 px-7 text-base" disabled={running}>
+            {running ? "Scanning…" : "Scan my store →"}
           </button>
         </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-soft">
-          <span>No login · results in ~20 seconds · ChatGPT, Perplexity & Gemini</span>
-          <button type="button" className="underline-offset-2 hover:underline" onClick={() => setShowCategory(!showCategory)}>
-            {showCategory ? "Auto-detect category" : "Set category manually"}
-          </button>
-        </div>
-        {showCategory && (
-          <input className="input mt-3" placeholder="e.g. project management software" value={category} onChange={(e) => setCategory(e.target.value)} />
+        {showCompetitor && (
+          <input
+            className="input mt-2"
+            placeholder="competitor.com (optional — we find them automatically)"
+            value={competitor}
+            onChange={(e) => setCompetitor(e.target.value)}
+            aria-label="Competitor web address"
+          />
         )}
-        {error && <p className="mt-3 text-sm text-bad">{error}</p>}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-ink-soft">
+          <span>Free · no signup · ChatGPT, Perplexity, Gemini & Claude</span>
+          <button type="button" className="font-medium hover:text-brand" onClick={() => setShowCompetitor(!showCompetitor)}>
+            {showCompetitor ? "Auto-detect competitors" : "+ Compare with a specific competitor"}
+          </button>
+        </div>
+        {error && <p className="mt-2 px-1 text-sm text-bad">{error}</p>}
       </form>
 
       {running && (
-        <div className="card mx-auto mt-6 max-w-3xl p-5 text-left">
-          <div className="mb-3 h-2 overflow-hidden rounded-full bg-mist">
-            <div className="h-full rounded-full bg-brand transition-all duration-700" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
+        <div className="card mx-auto mt-6 max-w-2xl p-6 text-left">
+          <div className="mb-1 flex items-center justify-between text-sm">
+            <span className="font-semibold">Scanning {domain}…</span>
+            <span className="text-ink-soft">{Math.min(99, Math.round(((step + 1) / STEPS.length) * 100))}%</span>
           </div>
-          <ol className="space-y-2 text-sm">
+          <div className="mb-4 h-2 overflow-hidden rounded-full bg-mist">
+            <div className="h-full rounded-full bg-gradient-to-r from-brand to-violet-400 transition-all duration-700" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
+          </div>
+          <ol className="space-y-2.5 text-sm">
             {STEPS.map((s, i) => (
-              <li key={s} className={`flex items-center gap-2 ${i > step ? "text-slate-400" : ""}`}>
-                <span className={`grid h-5 w-5 place-items-center rounded-full text-[10px] ${i < step ? "bg-good text-white" : i === step ? "shimmer text-brand" : "bg-mist"}`}>
-                  {i < step ? "✓" : i + 1}
-                </span>
-                {s}
+              <li key={s.text} className={`flex items-center gap-2.5 transition ${i > step ? "opacity-40" : ""}`}>
+                {s.platform ? (
+                  <PlatformBadge id={s.platform} size={20} />
+                ) : (
+                  <span className={`grid h-5 w-5 place-items-center rounded-full text-[10px] ${i < step ? "bg-good text-white" : i === step ? "shimmer text-brand" : "bg-mist"}`}>{i < step ? "✓" : ""}</span>
+                )}
+                <span className={i === step ? "font-semibold" : ""}>{s.text}</span>
+                {i < step && <span className="text-xs text-good">done</span>}
               </li>
             ))}
           </ol>
@@ -131,8 +151,8 @@ export default function Scanner({ signedIn = false }: { signedIn?: boolean }) {
       )}
 
       {report && !running && (
-        <div ref={resultsRef} className="mx-auto mt-10 max-w-5xl scroll-mt-20 text-left">
-          <AuditReport data={report} claim={claim} />
+        <div ref={resultsRef} className="mx-auto mt-10 max-w-6xl scroll-mt-20 text-left">
+          <StoreReport data={report} claim={claim} />
         </div>
       )}
     </div>

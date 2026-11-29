@@ -6,10 +6,10 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl()),
-  title: `${APP_NAME} — Free AI Search Visibility (GEO) Audit`,
+  title: `${APP_NAME} — AI Search Visibility for E-commerce Stores`,
   description:
-    "See how ChatGPT, Perplexity and Gemini rank your brand against a competitor. Free instant GEO audit, citation gap finder and llms.txt generator.",
-  openGraph: { title: `${APP_NAME} — The Moz for AI Search`, images: ["/api/og"] },
+    "See where your store stands on ChatGPT, Perplexity, Gemini and Claude, who AI recommends instead of you, and exactly what to fix. Free instant scan.",
+  openGraph: { title: `${APP_NAME} — Is your store the answer when shoppers ask AI?`, images: ["/api/og"] },
   twitter: { card: "summary_large_image" },
 };
 
@@ -33,7 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href="/" className="flex items-center gap-2 font-bold tracking-tight">
               <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand text-white text-sm">◎</span>
               {APP_NAME}
-              <span className="pill hidden bg-brand-soft text-brand sm:inline-flex">GEO Audit</span>
+              <span className="pill hidden bg-brand-soft text-brand sm:inline-flex">for e-commerce</span>
             </Link>
             <nav className="flex items-center gap-2 text-sm">
               {user ? (
@@ -51,7 +51,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </header>
         {children}
         <footer className="mx-auto max-w-6xl px-4 py-10 text-center text-xs text-ink-soft">
-          © {new Date().getFullYear()} {APP_NAME} · AI search visibility for founders and marketers
+          © {new Date().getFullYear()} {APP_NAME} · AI search visibility for e-commerce stores
         </footer>
       </body>
     </html>

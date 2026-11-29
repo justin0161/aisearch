@@ -26,10 +26,11 @@ export async function POST(req: NextRequest) {
   }
 
   const domain = normalizeDomain(body.domain ?? "");
-  const competitor = normalizeDomain(body.competitor ?? "");
-  if (!domain) return NextResponse.json({ error: "Enter a valid website, e.g. yourbrand.com" }, { status: 400 });
-  if (!competitor) return NextResponse.json({ error: "Enter a valid competitor website" }, { status: 400 });
-  if (domain === competitor) return NextResponse.json({ error: "Your site and competitor must be different" }, { status: 400 });
+  const competitorRaw = (body.competitor ?? "").trim();
+  const competitor = competitorRaw ? normalizeDomain(competitorRaw) : null;
+  if (!domain) return NextResponse.json({ error: "Enter your store's web address, e.g. yourstore.com" }, { status: 400 });
+  if (competitorRaw && !competitor) return NextResponse.json({ error: "That competitor address doesn't look right" }, { status: 400 });
+  if (domain === competitor) return NextResponse.json({ error: "Your store and competitor must be different" }, { status: 400 });
   const category = (body.category ?? "").trim().slice(0, 60) || null;
 
   const supabase = await createClient();
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
   try {
     const { id, sessionToken, cached } = await createAudit({
       domain,
-      competitorDomain: competitor,
+      competitorDomain: competitor ?? "",
       category,
       userId: user?.id ?? null,
     });

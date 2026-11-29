@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const title = `${a.domain} scores ${a.brand_score}/100 for AI search visibility`;
   return {
     title,
-    description: `${a.domain} vs ${a.competitor_domain}: ${a.brand_score} vs ${a.competitor_score} on the ${APP_NAME} AI Visibility Score.`,
+    description: `${a.domain} scores ${a.brand_score}/100 on the ${APP_NAME} AI Visibility Score for e-commerce.`,
     openGraph: { title, images: [`/api/og?id=${a.id}`] },
     twitter: { card: "summary_large_image", title, images: [`/api/og?id=${a.id}`] },
   };
@@ -57,14 +57,14 @@ export default async function SharePage({ params }: { params: Promise<{ id: stri
           </div>
           <div className="p-8 text-center">
             <div className="text-6xl font-extrabold text-slate-400">{a.competitor_score}</div>
-            <div className="mt-1 font-semibold">{a.competitor_domain}</div>
+            <div className="mt-1 font-semibold">{tc.competitorName ?? a.competitor_domain ?? "Top competitor"}</div>
           </div>
         </div>
         <div className="border-t border-line p-6 text-center">
           <p className="text-ink-soft">
             {win ? "AI engines recommend this brand as often as its competitor. 🏆" : "AI engines recommend the competitor more often — there's room to grow."}
           </p>
-          <Link href="/" className="btn-primary mt-5">Check your own AI visibility — free →</Link>
+          <Link href="/" className="btn-primary mt-5">Scan your store free →</Link>
         </div>
       </div>
     </main>

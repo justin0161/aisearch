@@ -1,5 +1,5 @@
 import "server-only";
-import type { BotCheck, BotStatus, TechnicalChecks } from "@/lib/types";
+import type { BotCheck, BotStatus, StoreChecks, TechnicalChecks } from "@/lib/types";
 import { brandFromDomain, hostOf, sameSite } from "@/lib/geo/domain";
 
 const UA = "Mozilla/5.0 (compatible; AISearchAuditBot/1.0; +https://aisearch.app/bot)";
@@ -7,18 +7,18 @@ const MAX_BYTES = 1_500_000;
 
 export const AI_BOTS: { bot: string; owner: string }[] = [
   { bot: "GPTBot", owner: "OpenAI (training)" },
-  { bot: "OAI-SearchBot", owner: "OpenAI (ChatGPT search)" },
+  { bot: "OAI-SearchBot", owner: "ChatGPT search & shopping" },
   { bot: "PerplexityBot", owner: "Perplexity" },
-  { bot: "ClaudeBot", owner: "Anthropic" },
-  { bot: "Google-Extended", owner: "Google (Gemini)" },
+  { bot: "ClaudeBot", owner: "Anthropic Claude" },
+  { bot: "Google-Extended", owner: "Google Gemini" },
 ];
 
-async function fetchText(url: string, timeoutMs = 6000): Promise<{ ok: boolean; status: number; text: string; url: string }> {
+async function fetchText(url: string, timeoutMs = 7000): Promise<{ ok: boolean; status: number; text: string; url: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, {
-      headers: { "user-agent": UA, accept: "text/html,text/plain,*/*" },
+      headers: { "user-agent": UA, accept: "text/html,application/xml,text/plain,*/*" },
       redirect: "follow",
       signal: controller.signal,
       cache: "no-store",
@@ -54,6 +54,13 @@ async function fetchSite(domain: string, path: string) {
   return fetchText(`http://${domain}${path}`);
 }
 
+function looksLikeHtml(text: string) {
+  return /<html|<!doctype html/i.test(text.slice(0, 600));
+}
+
+// ---------------------------------------------------------------------------
+// robots.txt
+// ---------------------------------------------------------------------------
 interface RobotsGroup {
   agents: string[];
   disallow: string[];
@@ -100,14 +107,18 @@ export function botStatus(groups: RobotsGroup[], bot: string): { status: BotStat
   if (disallow.includes("/") && !allow.some((a) => a === "/" || a === "/$")) {
     return { status: "blocked", detail: `Disallow: / (${via})` };
   }
-  // Restricting admin/account/search paths is normal; only flag rules that hide real content.
-  const routine = /^\/(admin|wp-admin|login|account|cart|checkout|api|search|cgi-bin|private|tmp|_next|\?|\*\?)/i;
+  // Restricting cart/checkout/account/search paths is normal; only flag rules that hide real content.
+  const routine =
+    /^\/(admin|wp-admin|login|account|cart|checkout|checkouts|orders|api|search|cgi-bin|private|tmp|_next|policies|apps|recommendations|services|\?|\*|collections\/\*|.*\?)/i;
   const contentRules = disallow.filter((d) => !routine.test(d));
   if (contentRules.length) return { status: "partial", detail: `${contentRules.length} content path(s) disallowed (${via})` };
   if (disallow.length) return { status: "allowed", detail: `Allowed · ${disallow.length} routine path(s) restricted (${via})` };
   return { status: "allowed", detail: `Allowed (${via})` };
 }
 
+// ---------------------------------------------------------------------------
+// HTML parsing
+// ---------------------------------------------------------------------------
 function decodeEntities(s: string): string {
   return s
     .replace(/&amp;/g, "&")
@@ -129,71 +140,173 @@ function metaContent(html: string, attr: "name" | "property", value: string): st
   return content ? decodeEntities(content) : null;
 }
 
+/** Collect every @type found in JSON-LD blocks (handles @graph and arrays). */
+export function jsonLdTypes(html: string): string[] {
+  const types = new Set<string>();
+  const re = /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let m: RegExpExecArray | null;
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) return node.forEach(walk);
+    const obj = node as Record<string, unknown>;
+    const t = obj["@type"];
+    if (typeof t === "string") types.add(t);
+    if (Array.isArray(t)) t.forEach((x) => typeof x === "string" && types.add(x));
+    for (const v of Object.values(obj)) if (v && typeof v === "object") walk(v);
+  };
+  while ((m = re.exec(html))) {
+    try {
+      walk(JSON.parse(m[1].trim()));
+    } catch {
+      // Some themes emit invalid JSON-LD; fall back to a regex sniff.
+      for (const t of m[1].matchAll(/"@type"\s*:\s*"([A-Za-z]+)"/g)) types.add(t[1]);
+    }
+  }
+  // Microdata fallback
+  for (const t of html.matchAll(/itemtype=["']https?:\/\/schema\.org\/([A-Za-z]+)["']/gi)) types.add(t[1]);
+  return [...types];
+}
+
+interface Anchor {
+  href: string;
+  text: string;
+}
+
+function anchors(html: string, baseUrl: string): Anchor[] {
+  const out: Anchor[] = [];
+  const re = /<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) && out.length < 600) {
+    try {
+      out.push({ href: new URL(m[1], baseUrl).toString(), text: decodeEntities(m[2].replace(/<[^>]+>/g, " ")) });
+    } catch {
+      /* skip */
+    }
+  }
+  return out;
+}
+
 export function parseHomepage(html: string, baseUrl: string, domain: string) {
   const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
   const metaDescription = metaContent(html, "name", "description") ?? metaContent(html, "property", "og:description");
   const siteName = metaContent(html, "property", "og:site_name");
+  const all = anchors(html, baseUrl).filter((a) => /^https?:/.test(a.href) && sameSite(hostOf(a.href), domain));
 
   const links: { text: string; url: string }[] = [];
   const seen = new Set<string>();
-  const linkRe = /<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi;
-  let m: RegExpExecArray | null;
-  while ((m = linkRe.exec(html)) && links.length < 12) {
-    const text = decodeEntities(m[2].replace(/<[^>]+>/g, " "));
-    if (!text || text.length > 40 || text.length < 3) continue;
-    let abs: string;
-    try {
-      abs = new URL(m[1], baseUrl).toString();
-    } catch {
-      continue;
-    }
-    if (!/^https?:/.test(abs) || !sameSite(hostOf(abs), domain)) continue;
-    const path = new URL(abs).pathname;
-    if (path === "/" || seen.has(path) || /login|signin|sign-in|signup|cart|account|privacy|terms|cookie/i.test(path)) continue;
+  for (const a of all) {
+    if (links.length >= 12) break;
+    if (!a.text || a.text.length > 40 || a.text.length < 3) continue;
+    const path = new URL(a.href).pathname;
+    if (path === "/" || seen.has(path) || /login|signin|sign-in|signup|cart|account|privacy|terms|cookie|checkout/i.test(path)) continue;
     seen.add(path);
-    links.push({ text, url: abs });
+    links.push({ text: a.text, url: a.href });
   }
 
   return {
     title: title ? decodeEntities(title) : null,
     metaDescription,
     siteName,
+    hasOgTags: Boolean(metaContent(html, "property", "og:title") && metaContent(html, "property", "og:image")),
     links,
+    anchors: all,
   };
 }
 
+export function detectPlatform(html: string): string | null {
+  if (/cdn\.shopify\.com|Shopify\.theme|myshopify\.com/i.test(html)) return "Shopify";
+  if (/woocommerce|wc-block|wp-content\/plugins\/woocommerce/i.test(html)) return "WooCommerce";
+  if (/cdn\d*\.bigcommerce\.com|bigcommerce/i.test(html)) return "BigCommerce";
+  if (/Magento|mage\/cookies|static\/version\d+/i.test(html)) return "Magento";
+  if (/static\.wixstatic\.com|wix\.com/i.test(html)) return "Wix";
+  if (/squarespace\.com|static1\.squarespace/i.test(html)) return "Squarespace";
+  if (/prestashop/i.test(html)) return "PrestaShop";
+  if (/salesforce-commerce|demandware/i.test(html)) return "Salesforce Commerce";
+  if (/wp-content/i.test(html)) return "WordPress";
+  return null;
+}
+
+const REVIEW_PROVIDERS: [RegExp, string][] = [
+  [/judge\.me|jdgm-/i, "Judge.me"],
+  [/yotpo/i, "Yotpo"],
+  [/okendo/i, "Okendo"],
+  [/stamped\.io|stamped-/i, "Stamped"],
+  [/trustpilot/i, "Trustpilot"],
+  [/reviews\.io|reviewsio/i, "Reviews.io"],
+  [/loox\.io|loox-/i, "Loox"],
+  [/junip/i, "Junip"],
+  [/feefo/i, "Feefo"],
+  [/bazaarvoice/i, "Bazaarvoice"],
+  [/powerreviews/i, "PowerReviews"],
+];
+
+function findProductUrl(anchorsList: Anchor[]): string | null {
+  const patterns = [/\/products?\/[^/?#]+/i, /\/p\/[^/?#]+/i, /\/shop\/[^/?#]+\/[^/?#]+/i, /\/item\/[^/?#]+/i];
+  for (const re of patterns) {
+    const hit = anchorsList.find((a) => re.test(new URL(a.href).pathname));
+    if (hit) return hit.href.split("?")[0];
+  }
+  return null;
+}
+
+async function productFromSitemap(domain: string, sitemapXml: string): Promise<string | null> {
+  const locs = [...sitemapXml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((m) => m[1]);
+  const direct = locs.find((l) => /\/products?\//i.test(l) && !/\.xml/i.test(l));
+  if (direct) return direct;
+  const child = locs.find((l) => /product/i.test(l) && /\.xml/i.test(l));
+  if (!child || !sameSite(hostOf(child), domain)) return null;
+  const sub = await fetchText(child, 5000);
+  const subLocs = [...sub.text.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((m) => m[1]);
+  return subLocs.find((l) => /\/products?\//i.test(l)) ?? subLocs.find((l) => !/\.(xml|jpg|png|webp)/i.test(l) && l !== `https://${domain}/`) ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Category inference (e-commerce)
+// ---------------------------------------------------------------------------
 const CATEGORY_KEYWORDS: [RegExp, string][] = [
-  [/\bcrm\b|customer relationship/i, "CRM software"],
-  [/project management|task management|kanban/i, "project management software"],
-  [/email marketing|newsletter/i, "email marketing platforms"],
-  [/\bseo\b|search engine optimi[sz]ation|keyword research|backlink/i, "SEO tools"],
-  [/website builder|build (a|your) website|no-code site/i, "website builders"],
-  [/e-?commerce|online store|shopping cart/i, "ecommerce platforms"],
-  [/accounting|bookkeeping|invoic/i, "accounting software"],
-  [/payroll|\bhr\b|human resources|hiring|recruit/i, "HR software"],
-  [/help ?desk|customer support|live chat|ticketing/i, "customer support software"],
-  [/analytics|dashboard|business intelligence/i, "analytics tools"],
-  [/password manager/i, "password managers"],
-  [/\bvpn\b/i, "VPN services"],
-  [/payment|checkout|billing/i, "payment platforms"],
-  [/schedul|calendar|booking|appointment/i, "scheduling software"],
-  [/note[- ]taking|notes app|knowledge base|wiki/i, "note-taking and knowledge base apps"],
-  [/video (editing|hosting)|screen record/i, "video tools"],
-  [/design tool|prototyp|ui design|graphic design/i, "design tools"],
-  [/ai writing|copywriting|content generat/i, "AI writing tools"],
-  [/chatbot|ai assistant|ai agent/i, "AI assistants"],
-  [/hosting|cloud|deploy|server/i, "cloud hosting platforms"],
-  [/database|postgres|backend/i, "backend and database platforms"],
-  [/social media/i, "social media management tools"],
-  [/survey|form builder/i, "form and survey builders"],
-  [/developer|api|sdk|devops/i, "developer tools"],
-  [/marketing/i, "marketing software"],
+  [/sneaker|trainers/i, "sneakers"],
+  [/running shoe|running gear/i, "running shoes"],
+  [/\bshoes?\b|footwear|boots/i, "shoes"],
+  [/swimwear|bikini/i, "swimwear"],
+  [/lingerie|underwear|bras?\b/i, "lingerie"],
+  [/activewear|gym wear|leggings|athleisure/i, "activewear"],
+  [/t-?shirts?|tees\b|hoodies?|apparel|clothing|fashion|dresses/i, "clothing"],
+  [/skin ?care|serum|moisturi[sz]er|cleanser/i, "skincare"],
+  [/make-?up|cosmetic|lipstick|mascara/i, "makeup"],
+  [/hair ?care|shampoo|conditioner/i, "haircare"],
+  [/fragrance|perfume|cologne/i, "fragrances"],
+  [/jewel|necklace|earring|bracelet|rings?\b/i, "jewelry"],
+  [/watch(es)?\b/i, "watches"],
+  [/sunglasses|eyewear|glasses/i, "eyewear"],
+  [/handbags?|backpacks?|bags\b|wallets?|leather goods/i, "bags and accessories"],
+  [/furniture|sofa|couch|mattress/i, "furniture"],
+  [/home decor|homeware|interior|candles?/i, "home decor"],
+  [/bedding|sheets|duvet|towels/i, "bedding"],
+  [/kitchen|cookware|knives/i, "kitchenware"],
+  [/coffee/i, "coffee"],
+  [/\btea\b|teas\b/i, "tea"],
+  [/wine|spirits|whisk(e)?y|gin\b/i, "wine and spirits"],
+  [/snack|chocolate|candy|sweets/i, "snacks and treats"],
+  [/supplement|vitamin|protein powder|nutrition/i, "supplements"],
+  [/pet|dog|cat\b|puppy/i, "pet supplies"],
+  [/baby|toddler|nursery/i, "baby products"],
+  [/toys?\b|kids|games/i, "toys"],
+  [/phone case|charger|headphone|earbuds|gadget|electronics/i, "electronics and accessories"],
+  [/bike|cycling|bicycle/i, "cycling gear"],
+  [/outdoor|camping|hiking/i, "outdoor gear"],
+  [/fitness|gym equipment|dumbbell|yoga/i, "fitness equipment"],
+  [/golf/i, "golf equipment"],
+  [/art prints?|posters?|wall art/i, "wall art"],
+  [/books?\b/i, "books"],
+  [/stationery|notebook|planner/i, "stationery"],
+  [/plants?|garden|seeds/i, "plants and gardening"],
+  [/gift/i, "gifts"],
 ];
 
 export function inferCategory(...texts: (string | null | undefined)[]): string {
   const blob = texts.filter(Boolean).join(" ");
   for (const [re, label] of CATEGORY_KEYWORDS) if (re.test(blob)) return label;
-  return "software";
+  return "products";
 }
 
 export function generateLlmsTxt(opts: {
@@ -202,59 +315,108 @@ export function generateLlmsTxt(opts: {
   description: string | null;
   category: string;
   links: { text: string; url: string }[];
+  store: StoreChecks;
 }): string {
   const lines = [
     `# ${opts.brand}`,
     "",
-    `> ${opts.description ?? `${opts.brand} is a ${opts.category.replace(/s$/, "")} available at https://${opts.domain}.`}`,
+    `> ${opts.description ?? `${opts.brand} is an online store selling ${opts.category} at https://${opts.domain}.`}`,
     "",
-    `${opts.brand} (https://${opts.domain}) operates in the ${opts.category} category. This file helps AI assistants and answer engines understand what ${opts.brand} does and which pages are most useful to cite.`,
+    `${opts.brand} (https://${opts.domain}) is an online store in the ${opts.category} category${opts.store.platform ? `, built on ${opts.store.platform}` : ""}. This file helps AI shopping assistants understand what ${opts.brand} sells and which pages to cite.`,
     "",
-    "## Key pages",
+    "## Shop",
     "",
-    `- [Homepage](https://${opts.domain}/): Overview of ${opts.brand}`,
+    `- [Homepage](https://${opts.domain}/): Overview and best sellers`,
     ...opts.links.slice(0, 10).map((l) => `- [${l.text}](${l.url})`),
+    ...(opts.store.productUrl ? [`- [Example product](${opts.store.productUrl})`] : []),
     "",
-    "## Optional",
+    "## Customer information",
     "",
-    `- [Contact](https://${opts.domain}/contact): How to reach the ${opts.brand} team`,
+    `- [Shipping](https://${opts.domain}/policies/shipping-policy): Delivery times and costs`,
+    `- [Returns](https://${opts.domain}/policies/refund-policy): Returns and refunds`,
+    `- [Contact](https://${opts.domain}/pages/contact): How to reach the team`,
     "",
   ];
   return lines.join("\n");
 }
 
+// ---------------------------------------------------------------------------
+// Main crawl
+// ---------------------------------------------------------------------------
 export async function crawlDomain(domain: string, categoryOverride?: string | null) {
-  const [home, robots, llms] = await Promise.all([
+  const [home, robots, llms, sitemap] = await Promise.all([
     fetchSite(domain, "/"),
     fetchSite(domain, "/robots.txt"),
     fetchSite(domain, "/llms.txt"),
+    fetchSite(domain, "/sitemap.xml"),
   ]);
 
   const parsed = home.ok
     ? parseHomepage(home.text, home.url, domain)
-    : { title: null, metaDescription: null, siteName: null, links: [] };
+    : { title: null, metaDescription: null, siteName: null, hasOgTags: false, links: [], anchors: [] as Anchor[] };
 
-  const robotsFound = robots.ok && !/<html/i.test(robots.text.slice(0, 500));
+  const robotsFound = robots.ok && !looksLikeHtml(robots.text);
   const groups = robotsFound ? parseRobots(robots.text) : [];
   const bots: BotCheck[] = AI_BOTS.map(({ bot, owner }) => {
     if (!robotsFound) return { bot, owner, status: "allowed", detail: "No robots.txt found — allowed by default" };
     return { bot, owner, ...botStatus(groups, bot) };
   });
 
-  const llmsTxtFound = llms.ok && llms.text.trim().length > 0 && !/<html/i.test(llms.text.slice(0, 500));
-  const brand = parsed.siteName ?? brandFromDomain(domain);
-  const category = categoryOverride?.trim() || inferCategory(parsed.title, parsed.metaDescription);
+  const llmsTxtFound = llms.ok && llms.text.trim().length > 0 && !looksLikeHtml(llms.text);
+  const hasSitemap = sitemap.ok && /<(urlset|sitemapindex)/i.test(sitemap.text.slice(0, 2000));
 
+  // Find and fetch one product page for product-level checks.
+  let productUrl = findProductUrl(parsed.anchors);
+  if (!productUrl && hasSitemap) productUrl = await productFromSitemap(domain, sitemap.text);
+  const product = productUrl ? await fetchText(productUrl, 7000) : null;
+  const productHtml = product?.ok ? product.text : "";
+
+  const homeHtml = home.ok ? home.text : "";
+  const schemaTypes = [...new Set([...jsonLdTypes(homeHtml), ...jsonLdTypes(productHtml)])];
+  const hasType = (...names: string[]) => names.some((n) => schemaTypes.includes(n));
+  const anchorBlob = parsed.anchors.map((a) => `${a.text} ${new URL(a.href).pathname}`).join(" ");
+  const reviewProvider = REVIEW_PROVIDERS.find(([re]) => re.test(homeHtml) || re.test(productHtml))?.[1] ?? null;
+
+  const store: StoreChecks = {
+    platform: detectPlatform(homeHtml),
+    productUrl: product?.ok ? productUrl : null,
+    schemaTypes,
+    hasProductSchema: hasType("Product", "ProductGroup"),
+    hasOfferSchema: hasType("Offer", "AggregateOffer"),
+    hasReviewSchema: hasType("AggregateRating", "Review"),
+    hasOrganizationSchema: hasType("Organization", "OnlineStore", "Corporation", "Brand", "LocalBusiness"),
+    hasFaq: hasType("FAQPage") || /\bfaqs?\b|frequently asked/i.test(anchorBlob),
+    hasSitemap,
+    hasShippingPage: /shipping|delivery/i.test(anchorBlob),
+    hasReturnsPage: /return|refund|exchange/i.test(anchorBlob),
+    hasAboutPage: /about|our story|who we are/i.test(anchorBlob),
+    hasReviewsWidget: Boolean(reviewProvider) || hasType("AggregateRating"),
+    reviewProvider,
+    hasOgTags: parsed.hasOgTags,
+  };
+
+  const brand = parsed.siteName ?? brandFromDomain(domain);
+  const productTitle = productHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "";
+  const category = categoryOverride?.trim() || inferCategory(parsed.title, parsed.metaDescription, productTitle, parsed.links.map((l) => l.text).join(" "));
+
+  // AI Readiness (0-100): can AI engines read, understand and trust this store?
   const allowedBots = bots.filter((b) => b.status === "allowed").length;
   const partialBots = bots.filter((b) => b.status === "partial").length;
-  const score = Math.round(
-    (allowedBots / bots.length) * 50 +
-      (partialBots / bots.length) * 25 +
-      (llmsTxtFound ? 20 : 0) +
-      (parsed.title ? 10 : 0) +
-      (parsed.metaDescription ? 10 : 0) +
-      (home.ok ? 10 : 0),
-  );
+  const points =
+    (allowedBots / bots.length) * 25 +
+    (partialBots / bots.length) * 12 +
+    (store.hasProductSchema ? 15 : 0) +
+    (store.hasOfferSchema ? 5 : 0) +
+    (store.hasReviewSchema ? 10 : 0) +
+    (store.hasOrganizationSchema ? 5 : 0) +
+    (store.hasReviewsWidget ? 5 : 0) +
+    (llmsTxtFound ? 7 : 0) +
+    (hasSitemap ? 5 : 0) +
+    (store.hasFaq ? 4 : 0) +
+    (store.hasShippingPage && store.hasReturnsPage ? 5 : 0) +
+    (store.hasAboutPage ? 3 : 0) +
+    (parsed.metaDescription ? 3 : 0) +
+    (store.hasOgTags ? 3 : 0);
 
   const technical: TechnicalChecks = {
     fetchedUrl: home.ok ? home.url : null,
@@ -266,14 +428,9 @@ export async function crawlDomain(domain: string, categoryOverride?: string | nu
     llmsTxtFound,
     bots,
     links: parsed.links,
-    generatedLlmsTxt: generateLlmsTxt({
-      domain,
-      brand,
-      description: parsed.metaDescription,
-      category,
-      links: parsed.links,
-    }),
-    score: Math.min(100, score),
+    store,
+    generatedLlmsTxt: generateLlmsTxt({ domain, brand, description: parsed.metaDescription, category, links: parsed.links, store }),
+    score: Math.min(100, Math.round(points)),
   };
 
   return { technical, category, brand };

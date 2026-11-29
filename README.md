@@ -1,6 +1,6 @@
-# AISearch — the Moz for AI Search
+# AISearch — the Moz for AI shopping search
 
-Free, zero-login AI Search Visibility (GEO) audit: see how ChatGPT, Perplexity and Gemini rank your brand against a competitor, find citation gaps, check AI-crawler access and generate an `llms.txt`.
+E-commerce AI Search (GEO) visibility tracker. Type a store URL and see how ChatGPT, Perplexity, Gemini and Claude recommend it, who they recommend instead, citation gaps, AI-readiness of product data, and a self-updating action plan. Stores are re-scanned weekly.
 
 ## Stack
 Next.js 15 (App Router, TypeScript, Tailwind v4) · Supabase (Postgres, Auth, RLS) · Vercel
@@ -12,9 +12,11 @@ Next.js 15 (App Router, TypeScript, Tailwind v4) · Supabase (Postgres, Auth, RL
 | `/auth/callback` | Exchanges the auth code, claims the anonymous scan, → `/dashboard?auditId=…` |
 | `/dashboard` | Score breakdown, Prompt Matrix, Citation Gaps, Technical GEO, llms.txt studio, share link |
 | `/share/[id]` + `/api/og` | Public scorecard + social image |
-| `/admin/prompts` | Edit / reorder / toggle / test prompts (requires `profiles.is_admin = true`) |
+| `/dashboard/[siteId]` | Tracked store: score history, action plan, tips, rescans, settings |
+| `/admin` | Knowledge base: prompts, action-plan rules, tips, citation sources, stats (`profiles.is_admin = true`) |
+| `/api/cron/rescan` | Daily Vercel cron; rescans stores older than 7 days (needs `CRON_SECRET`) |
 | `lib/geo/*` | Crawler, prompt engine, AI providers, scoring |
-| `supabase/migrations/001_geo_audit_init.sql` | Full schema, RLS, triggers, `claim_audit` RPC, seed prompts |
+| `supabase/migrations/*.sql` | Schema, RLS, triggers, `claim_audit` RPC, seed prompts/rules/tips/sources |
 
 ## Prompts live in Supabase
 All audit prompts are rows in `prompt_templates` — edit them in `/admin/prompts` or SQL; no deploy needed.

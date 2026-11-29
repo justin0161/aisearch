@@ -94,3 +94,79 @@ export function citationGaps(answers: ScoredAnswer[], brandDomain: string, compe
   }
   return [...map.values()].sort((a, b) => b.count - a.count).slice(0, 20);
 }
+
+// ---------------------------------------------------------------------------
+// Competitor discovery & share of voice
+// ---------------------------------------------------------------------------
+const GENERIC = /^(the |a |an )?(best|top|budget|premium|option|options|overall|runner|pick|why|note|tip|pros|cons|price|pricing|summary|conclusion|verdict|shipping|returns|quality|value|sources?)\b/i;
+
+/** Pull the store/brand names an AI answer recommends from its ranked list items. */
+export function extractBrands(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    const m = line.match(/^(?:\d+[.)]|[-*•])\s+(.*)$/);
+    if (!m) continue;
+    let item = m[1].replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+    const bold = item.match(/\*\*([^*]{2,60})\*\*/);
+    item = bold ? bold[1] : item.split(/\s[—–-]\s|:\s|\s\(/)[0];
+    item = item.replace(/[*_`#]/g, "").replace(/[.:,;]+$/, "").trim();
+    if (item.length < 2 || item.length > 40 || item.split(/\s+/).length > 5) continue;
+    if (GENERIC.test(item)) continue;
+    if (!out.some((o) => normName(o) === normName(item))) out.push(item);
+  }
+  return out.slice(0, 10);
+}
+
+export function normName(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/^www\./, "")
+    .replace(/\.(com|co\.uk|co|net|org|store|shop|io)$/, "")
+    .replace(/\b(inc|ltd|llc|co|company|store|shop|official)\b/g, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+export interface SovInput {
+  brands: string[];
+  brand_mentioned: boolean;
+  brand_rank: number | null;
+}
+
+export function shareOfVoice(results: SovInput[], brand: string, domain: string) {
+  const you = normName(brand);
+  const youDomain = normName(domain);
+  const map = new Map<string, { name: string; mentions: number; ranks: number[]; isYou: boolean }>();
+  for (const r of results) {
+    const seen = new Set<string>();
+    r.brands.forEach((name, i) => {
+      const key = normName(name);
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      const isYou = key === you || key === youDomain;
+      const k = isYou ? "__you__" : key;
+      const e = map.get(k) ?? { name: isYou ? brand : name, mentions: 0, ranks: [], isYou };
+      e.mentions++;
+      e.ranks.push(i + 1);
+      map.set(k, e);
+    });
+    if (r.brand_mentioned && !seen.has(you) && !seen.has(youDomain)) {
+      const e = map.get("__you__") ?? { name: brand, mentions: 0, ranks: [], isYou: true };
+      e.mentions++;
+      if (r.brand_rank) e.ranks.push(r.brand_rank);
+      map.set("__you__", e);
+    }
+  }
+  if (!map.has("__you__")) map.set("__you__", { name: brand, mentions: 0, ranks: [], isYou: true });
+  const total = results.length || 1;
+  return [...map.values()]
+    .map((e) => ({
+      name: e.name,
+      mentions: e.mentions,
+      share: Math.round((e.mentions / total) * 100),
+      avgRank: e.ranks.length ? Math.round((e.ranks.reduce((a, b) => a + b, 0) / e.ranks.length) * 10) / 10 : null,
+      isYou: e.isYou,
+    }))
+    .sort((a, b) => b.mentions - a.mentions || (a.avgRank ?? 99) - (b.avgRank ?? 99))
+    .slice(0, 12);
+}

@@ -7,6 +7,24 @@ export interface BotCheck {
   detail: string;
 }
 
+export interface StoreChecks {
+  platform: string | null;
+  productUrl: string | null;
+  schemaTypes: string[];
+  hasProductSchema: boolean;
+  hasOfferSchema: boolean;
+  hasReviewSchema: boolean;
+  hasOrganizationSchema: boolean;
+  hasFaq: boolean;
+  hasSitemap: boolean;
+  hasShippingPage: boolean;
+  hasReturnsPage: boolean;
+  hasAboutPage: boolean;
+  hasReviewsWidget: boolean;
+  reviewProvider: string | null;
+  hasOgTags: boolean;
+}
+
 export interface TechnicalChecks {
   fetchedUrl: string | null;
   reachable: boolean;
@@ -18,7 +36,12 @@ export interface TechnicalChecks {
   bots: BotCheck[];
   links: { text: string; url: string }[];
   generatedLlmsTxt: string;
+  store: StoreChecks;
   score: number;
+  brandName?: string;
+  competitorName?: string;
+  demoMode?: boolean;
+  providerErrors?: string[];
 }
 
 export interface Citation {
@@ -32,6 +55,36 @@ export interface CitationGap {
   count: number;
   prompts: string[];
   exampleUrl: string;
+  sourceName?: string;
+  sourceType?: string;
+  howTo?: string;
+}
+
+export interface ShareOfVoiceEntry {
+  name: string;
+  mentions: number;
+  share: number; // 0-100
+  avgRank: number | null;
+  isYou: boolean;
+}
+
+export interface PlatformScore {
+  provider: string;
+  label: string;
+  score: number;
+  mentioned: number;
+  total: number;
+  simulated: boolean;
+}
+
+export interface Recommendation {
+  slug: string;
+  title: string;
+  description: string;
+  how_to: string;
+  category: string;
+  impact: number;
+  effort: string;
 }
 
 export interface PromptTemplate {
@@ -49,14 +102,19 @@ export interface PromptTemplate {
 export interface AuditRow {
   id: string;
   user_id: string | null;
+  site_id: string | null;
   session_token: string;
   domain: string;
   competitor_domain: string;
   inferred_category: string | null;
   brand_score: number;
   competitor_score: number;
-  technical_checks: TechnicalChecks | Record<string, never>;
+  readiness_score: number;
+  technical_checks: TechnicalChecks;
   citation_gaps: CitationGap[];
+  platform_scores: Record<string, PlatformScore>;
+  share_of_voice: ShareOfVoiceEntry[];
+  recommendations: Recommendation[];
   status: string;
   created_at: string;
 }
@@ -73,6 +131,8 @@ export interface AuditResultRow {
   competitor_mentioned: boolean;
   sentiment: "positive" | "neutral" | "negative";
   citations: Citation[];
+  brands: string[];
+  is_simulated: boolean;
   is_locked: boolean;
   created_at: string;
 }
@@ -91,5 +151,20 @@ export interface PublicAudit {
   results: PublicAuditResult[];
   unlocked: boolean;
   demoMode: boolean;
-  providers: string[];
+  totals: { gaps: number; recommendations: number; prompts: number };
+}
+
+export interface SiteTask {
+  id: string;
+  site_id: string;
+  rule_slug: string;
+  title: string;
+  description: string;
+  how_to: string;
+  category: string;
+  impact: number;
+  effort: string;
+  status: "todo" | "done" | "dismissed";
+  created_at: string;
+  completed_at: string | null;
 }
