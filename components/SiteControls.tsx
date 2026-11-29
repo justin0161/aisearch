@@ -62,8 +62,8 @@ export function SiteSettings({ siteId, category, competitors }: { siteId: string
   const [comp, setComp] = useState(competitors.join(", "));
   const [saved, setSaved] = useState(false);
   return (
-    <details className="card p-4">
-      <summary className="cursor-pointer text-sm font-semibold">⚙ Store settings — category & competitors</summary>
+    <details className="card-lg p-4">
+      <summary className="cursor-pointer text-sm font-semibold">⚙ Settings: what you sell & competitors</summary>
       <form
         className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
         onSubmit={async (e) => {

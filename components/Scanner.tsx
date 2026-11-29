@@ -1,25 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { PublicAudit } from "@/lib/types";
 import StoreReport from "@/components/StoreReport";
 import { PlatformBadge } from "@/components/ui";
 
 const STEPS = [
-  { text: "Reading your store, products & robots.txt", platform: null },
-  { text: "Checking product data, reviews & policies", platform: null },
-  { text: "Asking ChatGPT what shoppers ask", platform: "openai" },
-  { text: "Asking Perplexity", platform: "perplexity" },
-  { text: "Asking Gemini", platform: "gemini" },
-  { text: "Asking Claude", platform: "claude" },
-  { text: "Finding your competitors & citation gaps", platform: null },
-  { text: "Building your action plan", platform: null },
+  "Visiting your store",
+  "Checking your products & reviews",
+  "Asking ChatGPT, Perplexity, Gemini & Claude",
+  "Finding who AI recommends instead",
+  "Building your game plan",
 ];
-
+const ORBIT = ["openai", "perplexity", "gemini", "claude"];
 const STORAGE_KEY = "aisearch:last-scan";
 
-export default function Scanner({ signedIn = false, compact = false }: { signedIn?: boolean; compact?: boolean }) {
+export default function Scanner({ signedIn = false, compact = false, onDark = false }: { signedIn?: boolean; compact?: boolean; onDark?: boolean }) {
   const router = useRouter();
   const [domain, setDomain] = useState("");
   const [competitor, setCompetitor] = useState("");
@@ -29,8 +27,10 @@ export default function Scanner({ signedIn = false, compact = false }: { signedI
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<PublicAudit | null>(null);
   const [claim, setClaim] = useState<string | null>(null);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const resultsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => setSlot(document.getElementById("scan-results")), []);
 
   async function load(id: string, token: string) {
     const res = await fetch(`/api/audit/${id}`, { headers: { "x-session-token": token }, cache: "no-store" });
@@ -50,13 +50,16 @@ export default function Scanner({ signedIn = false, compact = false }: { signedI
     }
   }, [signedIn]);
 
+  const scrollToResults = () =>
+    setTimeout(() => document.getElementById("results-top")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setRunning(true);
     setReport(null);
     setStep(0);
-    timer.current = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 2600);
+    timer.current = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 4500);
     try {
       const res = await fetch("/api/audit", {
         method: "POST",
@@ -75,9 +78,8 @@ export default function Scanner({ signedIn = false, compact = false }: { signedI
       } catch {
         /* storage unavailable */
       }
-      setStep(STEPS.length);
       await load(body.id, body.sessionToken);
-      setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+      scrollToResults();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Scan failed");
     } finally {
@@ -86,15 +88,21 @@ export default function Scanner({ signedIn = false, compact = false }: { signedI
     }
   }
 
+  const results = report && !running && (
+    <div id="results-top" className="mx-auto max-w-6xl scroll-mt-16 py-10 text-left text-ink">
+      <StoreReport data={report} claim={claim} />
+    </div>
+  );
+
   return (
     <div>
-      <form onSubmit={submit} className={`card mx-auto max-w-2xl text-left ${compact ? "p-3" : "p-3 shadow-2xl shadow-brand/15"}`}>
+      <form onSubmit={submit} className={`mx-auto max-w-2xl rounded-2xl text-left ${onDark ? "bg-white/10 p-2 ring-1 ring-white/20 backdrop-blur" : compact ? "card p-2" : "card p-2 shadow-2xl shadow-brand/15"}`}>
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
-            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-soft">🛍️</span>
+            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg">🛍️</span>
             <input
               id="domain"
-              className="input h-14 pl-11 text-base"
+              className="h-14 w-full rounded-xl border-0 bg-white pl-12 pr-4 text-base text-ink outline-none ring-brand/30 placeholder:text-slate-400 focus:ring-4"
               placeholder="yourstore.com"
               value={domain}
               onChange={(e) => setDomain(e.target.value)}
@@ -103,58 +111,54 @@ export default function Scanner({ signedIn = false, compact = false }: { signedI
               aria-label="Your store's web address"
             />
           </div>
-          <button className="btn-primary h-14 px-7 text-base" disabled={running}>
+          <button className="h-14 rounded-xl bg-gradient-to-r from-brand to-violet-600 px-7 text-base font-bold text-white shadow-lg shadow-brand/30 transition hover:brightness-110 disabled:opacity-70" disabled={running}>
             {running ? "Scanning…" : "Scan my store →"}
           </button>
         </div>
         {showCompetitor && (
           <input
-            className="input mt-2"
-            placeholder="competitor.com (optional — we find them automatically)"
+            className="mt-2 h-11 w-full rounded-xl bg-white px-4 text-sm text-ink outline-none"
+            placeholder="competitor.com (optional)"
             value={competitor}
             onChange={(e) => setCompetitor(e.target.value)}
             aria-label="Competitor web address"
           />
         )}
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-ink-soft">
-          <span>Free · no signup · ChatGPT, Perplexity, Gemini & Claude</span>
-          <button type="button" className="font-medium hover:text-brand" onClick={() => setShowCompetitor(!showCompetitor)}>
-            {showCompetitor ? "Auto-detect competitors" : "+ Compare with a specific competitor"}
+        <div className={`flex flex-wrap items-center justify-between gap-2 px-2 pb-1 pt-2 text-xs ${onDark ? "text-white/60" : "text-ink-soft"}`}>
+          <span>✓ Free &nbsp;✓ No signup &nbsp;✓ 30 seconds</span>
+          <button type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => setShowCompetitor(!showCompetitor)}>
+            {showCompetitor ? "Find competitors for me" : "+ Add a competitor"}
           </button>
         </div>
-        {error && <p className="mt-2 px-1 text-sm text-bad">{error}</p>}
+        {error && <p className="px-2 pb-2 text-sm font-medium text-red-400">{error}</p>}
       </form>
 
       {running && (
-        <div className="card mx-auto mt-6 max-w-2xl p-6 text-left">
-          <div className="mb-1 flex items-center justify-between text-sm">
-            <span className="font-semibold">Scanning {domain}…</span>
-            <span className="text-ink-soft">{Math.min(99, Math.round(((step + 1) / STEPS.length) * 100))}%</span>
+        <div className={`fade-up mx-auto mt-6 max-w-2xl rounded-3xl p-6 text-center ${onDark ? "bg-white/10 ring-1 ring-white/15 backdrop-blur" : "card-lg"}`}>
+          <div className="relative mx-auto h-36 w-36">
+            <div className="absolute inset-6 rounded-full bg-gradient-to-br from-brand to-violet-500 shadow-[0_0_60px_rgba(124,58,237,.6)]" />
+            <div className="pulse-ring absolute inset-6 rounded-full bg-violet-400/40" />
+            <div className="absolute inset-0 grid place-items-center text-3xl">🛍️</div>
+            <div className="spin-slow absolute inset-0">
+              {ORBIT.map((p, i) => {
+                const a = (i / ORBIT.length) * 2 * Math.PI;
+                return (
+                  <span key={p} className="absolute" style={{ left: `calc(50% + ${Math.cos(a) * 64}px - 13px)`, top: `calc(50% + ${Math.sin(a) * 64}px - 13px)` }}>
+                    <PlatformBadge id={p} size={26} />
+                  </span>
+                );
+              })}
+            </div>
           </div>
-          <div className="mb-4 h-2 overflow-hidden rounded-full bg-mist">
-            <div className="h-full rounded-full bg-gradient-to-r from-brand to-violet-400 transition-all duration-700" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
+          <div className={`mt-4 text-lg font-bold ${onDark ? "text-white" : ""}`}>{STEPS[step]}…</div>
+          <div className={`mt-1 text-sm ${onDark ? "text-white/60" : "text-ink-soft"}`}>Scanning {domain} · this takes about 30 seconds</div>
+          <div className={`mx-auto mt-4 h-1.5 max-w-xs overflow-hidden rounded-full ${onDark ? "bg-white/15" : "bg-mist"}`}>
+            <div className="h-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 transition-all duration-1000" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
           </div>
-          <ol className="space-y-2.5 text-sm">
-            {STEPS.map((s, i) => (
-              <li key={s.text} className={`flex items-center gap-2.5 transition ${i > step ? "opacity-40" : ""}`}>
-                {s.platform ? (
-                  <PlatformBadge id={s.platform} size={20} />
-                ) : (
-                  <span className={`grid h-5 w-5 place-items-center rounded-full text-[10px] ${i < step ? "bg-good text-white" : i === step ? "shimmer text-brand" : "bg-mist"}`}>{i < step ? "✓" : ""}</span>
-                )}
-                <span className={i === step ? "font-semibold" : ""}>{s.text}</span>
-                {i < step && <span className="text-xs text-good">done</span>}
-              </li>
-            ))}
-          </ol>
         </div>
       )}
 
-      {report && !running && (
-        <div ref={resultsRef} className="mx-auto mt-10 max-w-6xl scroll-mt-20 text-left">
-          <StoreReport data={report} claim={claim} />
-        </div>
-      )}
+      {results && (slot ? createPortal(results, slot) : results)}
     </div>
   );
 }

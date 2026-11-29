@@ -24,10 +24,10 @@ export default function TaskList({ tasks: initial, compact = false }: { tasks: S
   }
 
   return (
-    <section className="card p-6" id="action-plan">
+    <section className="card-lg p-6" id="action-plan">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 className="text-lg font-bold">Your AI visibility action plan</h2>
+          <h2 className="text-lg font-bold">Your fix list</h2>
           <p className="text-sm text-ink-soft">
             {todo.length ? `${todo.length} fixes left · up to +${pointsLeft} points available` : "All done — rescan to find your next wins."}
           </p>

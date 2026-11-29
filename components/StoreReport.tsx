@@ -4,182 +4,229 @@ import { useMemo, useState } from "react";
 import type { CitationGap, PublicAudit, PublicAuditResult, Recommendation, SiteTask, StoreChecks, TechnicalChecks } from "@/lib/types";
 import AuthGate from "@/components/AuthGate";
 import TaskList from "@/components/TaskList";
-import { Bar, LockOverlay, Markdownish, PlatformBadge, PLATFORMS, ScoreRing, Steps, scoreTone } from "@/components/ui";
+import { LockOverlay, PlatformBadge, PLATFORMS, Steps } from "@/components/ui";
+import { AIChat, Avatar, Gauge, GradeBadge, MiniRing, grade } from "@/components/visuals";
+
+type Tab = "overview" | "answers" | "fixes" | "health";
+
+const CATEGORY_ICON: Record<string, string> = {
+  Technical: "⚙️",
+  "Product data": "🏷️",
+  Content: "✍️",
+  "Reviews & PR": "⭐",
+  Trust: "🛡️",
+};
+
+function platformStatus(score: number, mentioned: number) {
+  if (mentioned === 0) return { word: "Never mentions you", cls: "bg-red-50 text-red-600", dot: "🔴" };
+  if (score >= 60) return { word: "Recommends you", cls: "bg-emerald-50 text-emerald-700", dot: "🟢" };
+  return { word: "Sometimes", cls: "bg-amber-50 text-amber-700", dot: "🟡" };
+}
 
 // ---------------------------------------------------------------------------
-// Hero: the "wow" panel
+// Overview
 // ---------------------------------------------------------------------------
-function Hero({ data }: { data: PublicAudit }) {
-  const { audit, results } = data;
+function insights(data: PublicAudit) {
+  const { audit } = data;
+  const platforms = Object.values(audit.platform_scores ?? {}).sort((a, b) => b.score - a.score);
+  const out: { icon: string; text: React.ReactNode }[] = [];
+  const best = platforms[0];
+  const worst = platforms[platforms.length - 1];
+  if (best && best.mentioned > 0) out.push({ icon: "👍", text: <><b>{best.label}</b> mentions you most — in {best.mentioned} of {best.total} answers.</> });
+  if (worst && worst !== best) {
+    out.push({ icon: worst.mentioned === 0 ? "🚫" : "👀", text: worst.mentioned === 0 ? <><b>{worst.label}</b> never recommends your store.</> : <><b>{worst.label}</b> rarely recommends you ({worst.mentioned}/{worst.total}).</> });
+  }
+  const sov = audit.share_of_voice ?? [];
+  const you = sov.find((s) => s.isYou);
+  const rival = sov.find((s) => !s.isYou);
+  if (rival && rival.share > (you?.share ?? 0)) {
+    const ratio = you?.share ? Math.round((rival.share / you.share) * 10) / 10 : null;
+    out.push({ icon: "🥊", text: ratio ? <><b>{rival.name}</b> gets recommended {ratio}× more often than you.</> : <><b>{rival.name}</b> shows up in {rival.share}% of answers. You don&apos;t show up at all.</> });
+  }
+  const recs = audit.recommendations ?? [];
+  if (data.totals.recommendations) {
+    const pts = recs.reduce((s, r) => s + r.impact, 0);
+    out.push({ icon: "🚀", text: <>We found <b>{data.totals.recommendations} fixes</b>{pts ? <> — the top ones alone are worth <b>+{pts} points</b></> : null}.</> });
+  }
+  return out.slice(0, 4);
+}
+
+function headline(score: number) {
+  if (score >= 80) return "AI loves your store";
+  if (score >= 65) return "AI recommends you often";
+  if (score >= 50) return "You're on AI's radar — just";
+  if (score >= 30) return "AI mostly recommends other stores";
+  return "AI shoppers can't find you yet";
+}
+
+function Verdict({ data, onFixes }: { data: PublicAudit; onFixes: () => void }) {
+  const { audit } = data;
   const tc = audit.technical_checks as TechnicalChecks;
-  const brand = tc.brandName ?? audit.domain;
-  const visible = results.filter((r) => !r.is_locked);
-  const all = results.length || 1;
-  const mentionedPct = Math.round((results.filter((r) => r.brand_mentioned).length / all) * 100);
-  const tone = scoreTone(audit.brand_score);
-  const competitor = tc.competitorName;
-  const platforms = Object.values(audit.platform_scores ?? {});
-
+  const g = grade(audit.brand_score);
   return (
-    <section className="card overflow-hidden">
-      <div className="grid gap-6 p-6 sm:p-8 lg:grid-cols-[auto_1fr]">
-        <div className="flex flex-col items-center text-center">
-          <ScoreRing value={audit.brand_score} label="AI Visibility Score" />
-          <div className="mt-2 text-xs font-semibold uppercase tracking-wide text-ink-soft">AI Visibility Score</div>
-          <span className={`pill mt-1 ${tone.text} bg-mist`}>{tone.label} visibility</span>
+    <section className="card-lg fade-up overflow-hidden">
+      <div className="grid items-center gap-6 p-6 sm:p-8 md:grid-cols-[300px_1fr]">
+        <div className="text-center">
+          <Gauge value={audit.brand_score} />
+          <div className="-mt-1 text-xs font-semibold uppercase tracking-wider text-ink-soft">AI Visibility Score</div>
         </div>
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="pill bg-brand-soft text-brand">{audit.inferred_category}</span>
-            {tc.store?.platform && <span className="pill bg-mist text-ink-soft">{tc.store.platform} store</span>}
-            <span className="pill bg-mist text-ink-soft">{platforms.length} AI platforms · {data.totals.prompts} buyer questions</span>
-          </div>
-          <h2 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">
-            AI recommends <span className="text-brand">{brand}</span> in {mentionedPct}% of shopping answers
-          </h2>
-          <p className="mt-2 text-ink-soft">
-            {competitor
-              ? audit.brand_score >= audit.competitor_score
-                ? `You're ahead of ${competitor} (${audit.competitor_score}/100). Keep the lead by working through your action plan.`
-                : `${competitor} scores ${audit.competitor_score}/100 — AI recommends them more often than you. Your action plan shows how to close the gap.`
-              : "We couldn't identify a clear competitor in AI answers yet."}
-          </p>
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
-            <Metric label="AI Readiness" value={`${audit.readiness_score}/100`} hint="Can AI read & trust your store?" />
-            <Metric label="Answers mentioning you" value={`${results.filter((r) => r.brand_mentioned).length}/${results.length}`} hint={`${visible.length} shown below`} />
-            <Metric label="Fixes found" value={String(data.totals.recommendations)} hint="Ranked by impact" />
-          </div>
-        </div>
-      </div>
-      <div className="grid border-t border-line sm:grid-cols-2 lg:grid-cols-4">
-        {platforms.map((p) => (
-          <div key={p.provider} className="flex items-center gap-3 border-b border-line p-4 sm:border-r last:border-r-0">
-            <PlatformBadge id={p.provider} size={36} />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="font-semibold">{p.label}</span>
-                <span className={`text-lg font-extrabold ${scoreTone(p.score).text}`}>{p.score}</span>
-              </div>
-              <Bar value={p.score} color={PLATFORMS[p.provider]?.color} />
-              <div className="mt-1 text-xs text-ink-soft">Mentioned in {p.mentioned}/{p.total} answers</div>
+        <div>
+          <div className="flex items-center gap-3">
+            <GradeBadge score={audit.brand_score} size={56} />
+            <div>
+              <div className="text-sm font-semibold" style={{ color: g.color }}>Grade {g.letter} · {g.word}</div>
+              <h2 className="text-2xl font-extrabold sm:text-3xl">{headline(audit.brand_score)}</h2>
             </div>
           </div>
-        ))}
+          <p className="mt-2 text-sm text-ink-soft">
+            {tc.brandName ?? audit.domain} · {audit.inferred_category}
+            {tc.store?.platform ? ` · ${tc.store.platform}` : ""}
+          </p>
+          <ul className="mt-4 space-y-2.5">
+            {insights(data).map((i, k) => (
+              <li key={k} className={`fade-up delay-${k + 1} flex items-start gap-3 rounded-xl bg-mist px-3 py-2.5 text-sm`}>
+                <span className="text-lg leading-none">{i.icon}</span>
+                <span>{i.text}</span>
+              </li>
+            ))}
+          </ul>
+          <button onClick={onFixes} className="btn-primary mt-5 px-5">Show me how to fix it →</button>
+        </div>
       </div>
     </section>
   );
 }
 
-function Metric({ label, value, hint }: { label: string; value: string; hint: string }) {
+function PlatformCards({ data }: { data: PublicAudit }) {
+  const platforms = Object.values(data.audit.platform_scores ?? {});
   return (
-    <div className="rounded-xl bg-mist p-3">
-      <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{label}</div>
-      <div className="text-xl font-extrabold">{value}</div>
-      <div className="text-xs text-ink-soft">{hint}</div>
+    <section>
+      <h3 className="mb-3 text-lg font-bold">Where you show up</h3>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {platforms.map((p, i) => {
+          const st = platformStatus(p.score, p.mentioned);
+          return (
+            <div key={p.provider} className={`card-lg fade-up delay-${i + 1} flex flex-col items-center p-4 text-center`}>
+              <div className="flex items-center gap-2 self-start">
+                <PlatformBadge id={p.provider} size={24} />
+                <span className="text-sm font-bold">{p.label}</span>
+              </div>
+              <div className="my-2"><MiniRing value={p.score} color={PLATFORMS[p.provider]?.color ?? "#4f46e5"} size={84} /></div>
+              <span className={`pill px-2.5 py-1 ${st.cls}`}>{st.word}</span>
+              <span className="mt-1 text-xs text-ink-soft">{p.mentioned} of {p.total} answers</span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function pickExample(results: PublicAuditResult[]) {
+  const open = results.filter((r) => !r.is_locked && r.response_text);
+  return open.find((r) => !r.brand_mentioned && r.prompt_category === "Discovery") ?? open.find((r) => !r.brand_mentioned) ?? open[0];
+}
+
+function WhatShoppersSee({ data }: { data: PublicAudit }) {
+  const tc = data.audit.technical_checks as TechnicalChecks;
+  const brand = tc.brandName ?? data.audit.domain;
+  const ex = pickExample(data.results);
+  if (!ex) return null;
+  const label = PLATFORMS[ex.provider]?.label ?? ex.provider;
+  return (
+    <section className="card-lg p-6">
+      <h3 className="text-lg font-bold">What a shopper sees</h3>
+      <p className="mb-4 text-sm text-ink-soft">
+        A real question asked on {label}.{" "}
+        {ex.brand_mentioned ? <span className="font-semibold text-emerald-700">You were mentioned{ex.brand_rank ? ` at #${ex.brand_rank}` : ""}. </span> : <span className="font-semibold text-red-600">You weren&apos;t mentioned. </span>}
+      </p>
+      <div className="rounded-2xl bg-gradient-to-b from-mist to-white p-4">
+        <AIChat provider={ex.provider} question={ex.rendered_prompt} answer={ex.response_text ?? ""} brand={brand} competitor={tc.competitorName} />
+      </div>
+      <div className="mt-3 flex flex-wrap gap-3 text-xs text-ink-soft">
+        <span><mark className="rounded bg-indigo-100 px-1 text-indigo-700">You</mark></span>
+        {tc.competitorName && <span><mark className="rounded bg-rose-100 px-1 text-rose-700">Top competitor</mark></span>}
+      </div>
+    </section>
+  );
+}
+
+function Leaderboard({ data }: { data: PublicAudit }) {
+  const sov = (data.audit.share_of_voice ?? []).slice(0, 6);
+  const max = Math.max(1, ...sov.map((s) => s.share));
+  const youRank = (data.audit.share_of_voice ?? []).findIndex((s) => s.isYou) + 1;
+  return (
+    <section className="card-lg p-6">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h3 className="text-lg font-bold">Who AI recommends instead</h3>
+          <p className="text-sm text-ink-soft">How often each store comes up in AI answers.</p>
+        </div>
+        {youRank > 0 && <span className="pill shrink-0 bg-brand px-2.5 py-1 text-white">You&apos;re #{youRank}</span>}
+      </div>
+      <ol className="mt-4 space-y-3">
+        {sov.map((s, i) => (
+          <li key={s.name + i} className={`flex items-center gap-3 rounded-xl p-1.5 ${s.isYou ? "bg-brand-soft" : ""}`}>
+            <span className="w-5 text-center text-sm font-bold text-ink-soft">{i === 0 ? "👑" : i + 1}</span>
+            <Avatar name={s.name} you={s.isYou} />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2 text-sm">
+                <span className={`truncate font-semibold ${s.isYou ? "text-brand" : ""}`}>{s.name}{s.isYou && <span className="ml-1.5 rounded bg-brand px-1.5 py-0.5 text-[10px] text-white">YOU</span>}</span>
+                <span className="font-bold">{s.share}%</span>
+              </div>
+              <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-mist">
+                <div className="h-full rounded-full transition-all duration-1000" style={{ width: `${Math.max(3, (s.share / max) * 100)}%`, background: s.isYou ? "linear-gradient(90deg,#4f46e5,#a855f7)" : "#cbd5e1" }} />
+              </div>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function MoveCard({ n, title, description, how, impact, effort, category }: { n: number; title: string; description: string; how: string; impact: number; effort: string; category: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="card-lg flex flex-col p-5">
+      <div className="flex items-center justify-between">
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-soft text-xl">{CATEGORY_ICON[category] ?? "✨"}</span>
+        <span className="pill bg-emerald-50 px-2.5 py-1 text-sm font-bold text-emerald-700">+{impact} pts</span>
+      </div>
+      <div className="mt-3 text-xs font-semibold uppercase tracking-wide text-ink-soft">Move {n} · {effort}</div>
+      <h4 className="mt-1 font-bold leading-snug">{title}</h4>
+      <p className="mt-1 line-clamp-3 text-sm text-ink-soft">{description}</p>
+      {open && <div className="mt-3"><Steps text={how} /></div>}
+      <button className="mt-auto pt-3 text-left text-sm font-semibold text-brand" onClick={() => setOpen(!open)}>{open ? "Hide steps" : "Show me how →"}</button>
     </div>
   );
 }
 
-// ---------------------------------------------------------------------------
-// Share of voice
-// ---------------------------------------------------------------------------
-function ShareOfVoice({ data }: { data: PublicAudit }) {
-  const sov = data.audit.share_of_voice ?? [];
-  const max = Math.max(1, ...sov.map((s) => s.share));
-  const youRank = sov.findIndex((s) => s.isYou) + 1;
+function NextMoves({ data, tasks }: { data: PublicAudit; tasks?: SiteTask[] }) {
+  const items = tasks
+    ? tasks.filter((t) => t.status === "todo").sort((a, b) => b.impact - a.impact).slice(0, 3).map((t) => ({ ...t, how: t.how_to }))
+    : (data.audit.recommendations ?? []).slice(0, 3).map((r: Recommendation) => ({ ...r, how: r.how_to }));
+  if (!items.length) return null;
   return (
-    <section className="card p-6">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-bold">Who AI recommends in your category</h2>
-          <p className="text-sm text-ink-soft">Share of voice across every AI answer — your real competition in AI search.</p>
-        </div>
-        {youRank > 0 && <span className="pill bg-brand-soft text-brand">You rank #{youRank}</span>}
-      </div>
-      <div className="mt-4 space-y-2.5">
-        {sov.slice(0, 8).map((s, i) => (
-          <div key={s.name + i} className={`grid grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-1.5 ${s.isYou ? "bg-brand-soft/70" : ""}`}>
-            <span className="text-sm font-bold text-ink-soft">{i + 1}</span>
-            <div className="min-w-0">
-              <div className="flex items-center justify-between gap-2 text-sm">
-                <span className={`truncate ${s.isYou ? "font-bold text-brand" : "font-medium"}`}>{s.name}{s.isYou ? " (you)" : ""}</span>
-                <span className="shrink-0 text-xs text-ink-soft">{s.avgRank ? `avg #${s.avgRank}` : "—"}</span>
-              </div>
-              <Bar value={(s.share / max) * 100} color={s.isYou ? "#4f46e5" : "#94a3b8"} />
-            </div>
-            <span className="w-12 text-right text-sm font-bold">{s.share}%</span>
-          </div>
+    <section>
+      <h3 className="mb-3 text-lg font-bold">Your next 3 moves</h3>
+      <div className="grid gap-3 md:grid-cols-3">
+        {items.map((m, i) => (
+          <MoveCard key={m.title} n={i + 1} title={m.title} description={m.description} how={m.how} impact={m.impact} effort={m.effort} category={m.category} />
         ))}
-        {!sov.length && <p className="text-sm text-ink-soft">Not enough ranked answers yet.</p>}
       </div>
     </section>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Recommendations (preview, before signup)
+// What AI says
 // ---------------------------------------------------------------------------
-function RecommendationPreview({ recs, total, claim }: { recs: Recommendation[]; total: number; claim?: string | null }) {
-  const [open, setOpen] = useState<string | null>(recs[0]?.slug ?? null);
-  return (
-    <section className="card p-6">
-      <h2 className="text-lg font-bold">Your quick wins</h2>
-      <p className="mb-4 text-sm text-ink-soft">The highest-impact fixes to get recommended more by AI shopping assistants.</p>
-      <div className="space-y-2.5">
-        {recs.map((r) => (
-          <div key={r.slug} className="rounded-xl border border-line">
-            <button className="flex w-full items-center gap-3 p-4 text-left" onClick={() => setOpen(open === r.slug ? null : r.slug)}>
-              <span className="pill shrink-0 bg-green-50 font-bold text-good">+{r.impact} pts</span>
-              <span className="min-w-0 flex-1 font-semibold">{r.title}</span>
-              <span className="hidden text-xs text-ink-soft sm:inline">{r.effort}</span>
-            </button>
-            {open === r.slug && (
-              <div className="space-y-3 border-t border-line p-4">
-                <p className="text-sm text-ink-soft">{r.description}</p>
-                <Steps text={r.how_to} />
-              </div>
-            )}
-          </div>
-        ))}
-        {total > recs.length && (
-          <div className="relative overflow-hidden rounded-xl border border-line p-4">
-            <div className="select-none blur-[5px]" aria-hidden>
-              {Array.from({ length: Math.min(3, total - recs.length) }).map((_, i) => (
-                <div key={i} className="py-1 font-semibold">+8 pts Get featured on the review sites AI trusts most</div>
-              ))}
-            </div>
-            <LockOverlay label={`${total - recs.length} more fixes — free with signup`} />
-          </div>
-        )}
-      </div>
-      <div className="mt-6">
-        <AuthGate
-          claim={claim}
-          title="Unlock your full action plan — free"
-          subtitle="All fixes, every AI answer, citation gaps, your llms.txt, and weekly tracking of your score."
-        />
-      </div>
-    </section>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Prompt matrix
-// ---------------------------------------------------------------------------
-interface PromptGroup {
-  key: string;
-  name: string;
-  category: string;
-  prompt: string;
-  locked: boolean;
-  rows: PublicAuditResult[];
-}
-
-function groupResults(results: PublicAuditResult[]): PromptGroup[] {
-  const map = new Map<string, PromptGroup>();
+function groupResults(results: PublicAuditResult[]) {
+  const map = new Map<string, { key: string; name: string; prompt: string; locked: boolean; rows: PublicAuditResult[] }>();
   for (const r of results) {
     const key = r.prompt_template_id ?? r.rendered_prompt;
-    const g = map.get(key) ?? { key, name: r.prompt_name ?? "Prompt", category: r.prompt_category ?? "", prompt: r.rendered_prompt, locked: true, rows: [] };
+    const g = map.get(key) ?? { key, name: r.prompt_name ?? "Question", prompt: r.rendered_prompt, locked: true, rows: [] };
     g.rows.push(r);
     g.locked = g.locked && r.is_locked;
     map.set(key, g);
@@ -187,213 +234,220 @@ function groupResults(results: PublicAuditResult[]): PromptGroup[] {
   return [...map.values()];
 }
 
-function PromptRow({ group, brand }: { group: PromptGroup; brand: string }) {
-  const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState(group.rows[0]?.provider);
-  if (group.locked) {
-    return (
-      <div className="relative overflow-hidden rounded-xl border border-line p-4">
-        <div className="select-none blur-[5px]" aria-hidden>
-          <div className="text-sm font-semibold">{group.name}</div>
-          <div className="mt-1 text-sm text-ink-soft">Which online store would you recommend for this? 1. A leading store known for…</div>
-        </div>
-        <div className="absolute inset-0 flex items-center justify-between gap-3 bg-white/40 px-4">
-          <div className="min-w-0">
-            <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{group.category}</div>
-            <div className="truncate text-sm font-semibold">{group.name}</div>
-          </div>
-          <span className="pill shrink-0 bg-ink text-white">🔒 Free with signup</span>
-        </div>
-      </div>
-    );
-  }
-  const current = group.rows.find((r) => r.provider === tab) ?? group.rows[0];
+function Answers({ data }: { data: PublicAudit }) {
+  const tc = data.audit.technical_checks as TechnicalChecks;
+  const brand = tc.brandName ?? data.audit.domain;
+  const groups = useMemo(() => groupResults(data.results), [data.results]);
+  const [open, setOpen] = useState<string | null>(groups.find((g) => !g.locked)?.key ?? null);
+  const [tab, setTab] = useState<Record<string, string>>({});
   return (
-    <div className="rounded-xl border border-line">
-      <button onClick={() => setOpen(!open)} className="flex w-full items-start justify-between gap-3 p-4 text-left" aria-expanded={open}>
-        <div className="min-w-0">
-          <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{group.category}</div>
-          <div className="text-sm font-semibold">{group.name}</div>
-          <div className="mt-1 text-sm text-ink-soft">&ldquo;{group.prompt}&rdquo;</div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {group.rows.map((r) => (
-            <span
-              key={r.id}
-              title={`${PLATFORMS[r.provider]?.label ?? r.provider}: ${r.brand_mentioned ? `mentions ${brand}${r.brand_rank ? ` at #${r.brand_rank}` : ""}` : `doesn't mention ${brand}`}`}
-              className={`grid h-7 w-7 place-items-center rounded-full text-xs font-bold ${r.brand_mentioned ? "bg-green-100 text-good" : "bg-red-50 text-bad"}`}
-            >
-              {r.brand_mentioned ? (r.brand_rank ? `#${r.brand_rank}` : "✓") : "✕"}
-            </span>
-          ))}
-        </div>
-      </button>
-      {open && current && (
-        <div className="border-t border-line p-4">
-          <div className="mb-3 flex flex-wrap gap-1.5">
-            {group.rows.map((r) => (
-              <button
-                key={r.id}
-                onClick={() => setTab(r.provider)}
-                className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-semibold ${r.provider === current.provider ? "border-brand bg-brand-soft text-brand" : "border-line"}`}
-              >
-                <PlatformBadge id={r.provider} size={16} />
-                {PLATFORMS[r.provider]?.label ?? r.provider}
-              </button>
-            ))}
-          </div>
-          <div className="rounded-lg bg-mist p-3">
-            <div className="mb-2 flex flex-wrap gap-1.5">
-              <span className={`pill ${current.brand_mentioned ? "bg-green-50 text-good" : "bg-red-50 text-bad"}`}>
-                {current.brand_mentioned ? `✓ ${brand}${current.brand_rank ? ` #${current.brand_rank}` : ""}` : `✕ ${brand} not mentioned`}
-              </span>
-              <span className="pill bg-white text-ink-soft">sentiment: {current.sentiment}</span>
-              {current.is_simulated && <span className="pill bg-amber-50 text-warn">simulated</span>}
-            </div>
-            <Markdownish text={current.response_text ?? ""} />
-            {!!current.citations?.length && (
-              <div className="mt-3">
-                <div className="text-xs font-semibold text-ink-soft">Sources this answer used</div>
-                <div className="mt-1 flex flex-wrap gap-1.5">
-                  {current.citations.map((c) => (
-                    <a key={c.url} href={c.url} target="_blank" rel="noopener noreferrer nofollow" className="pill bg-white text-ink-soft hover:text-brand">
-                      {c.domain}
-                    </a>
+    <section className="card-lg p-6">
+      <h3 className="text-lg font-bold">What AI says when shoppers ask</h3>
+      <p className="mb-4 text-sm text-ink-soft">Each question was asked on every AI platform. 🟢 = recommended you, 🔴 = didn&apos;t.</p>
+      <div className="space-y-2">
+        {groups.map((g) => {
+          if (g.locked) {
+            return (
+              <div key={g.key} className="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-line p-4">
+                <span className="text-sm font-semibold text-ink-soft">🔒 {g.name}</span>
+                <span className="text-xs text-ink-soft">Free with signup</span>
+              </div>
+            );
+          }
+          const current = g.rows.find((r) => r.provider === tab[g.key]) ?? g.rows[0];
+          const isOpen = open === g.key;
+          return (
+            <div key={g.key} className={`rounded-2xl border ${isOpen ? "border-brand/40 shadow-sm" : "border-line"}`}>
+              <button className="flex w-full items-center justify-between gap-3 p-4 text-left" onClick={() => setOpen(isOpen ? null : g.key)}>
+                <span className="min-w-0 text-sm font-semibold">&ldquo;{g.prompt}&rdquo;</span>
+                <span className="flex shrink-0 gap-1">
+                  {g.rows.map((r) => (
+                    <span key={r.id} className="relative" title={`${PLATFORMS[r.provider]?.label}: ${r.brand_mentioned ? "recommended you" : "didn't mention you"}`}>
+                      <PlatformBadge id={r.provider} size={24} />
+                      <span className={`absolute -bottom-1 -right-1 h-3 w-3 rounded-full border-2 border-white ${r.brand_mentioned ? "bg-emerald-500" : "bg-red-500"}`} />
+                    </span>
                   ))}
+                </span>
+              </button>
+              {isOpen && current && (
+                <div className="border-t border-line p-4">
+                  <div className="mb-3 flex flex-wrap gap-1.5">
+                    {g.rows.map((r) => (
+                      <button key={r.id} onClick={() => setTab({ ...tab, [g.key]: r.provider })} className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${r.provider === current.provider ? "border-ink bg-ink text-white" : "border-line"}`}>
+                        {PLATFORMS[r.provider]?.label ?? r.provider} {r.brand_mentioned ? "🟢" : "🔴"}
+                      </button>
+                    ))}
+                  </div>
+                  <AIChat provider={current.provider} question={g.prompt} answer={current.response_text ?? ""} brand={brand} competitor={tc.competitorName} maxLines={12} />
+                  {!!current.citations?.length && (
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-ink-soft">
+                      Sources:
+                      {current.citations.slice(0, 6).map((c) => (
+                        <a key={c.url} href={c.url} target="_blank" rel="noopener noreferrer nofollow" className="pill bg-mist hover:text-brand">{c.domain}</a>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Citation gaps
-// ---------------------------------------------------------------------------
-function Gaps({ gaps, total, locked }: { gaps: CitationGap[]; total: number; locked: boolean }) {
-  return (
-    <section className="card p-6">
-      <h2 className="text-lg font-bold">Citation Gap Finder</h2>
-      <p className="mb-4 text-sm text-ink-soft">Sites AI engines read when recommending other stores — but which never mention you. Get featured here.</p>
-      <div className="space-y-2.5">
-        {gaps.map((g) => (
-          <div key={g.domain} className="rounded-xl border border-line p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="font-semibold">{g.sourceName ?? g.domain}</span>
-                {g.sourceType && <span className="pill bg-mist text-ink-soft">{g.sourceType}</span>}
-              </div>
-              <span className="pill bg-red-50 text-bad">cited {g.count}× for others</span>
+              )}
             </div>
-            {g.howTo && <p className="mt-2 text-sm text-ink-soft"><b className="text-ink">How to get listed:</b> {g.howTo}</p>}
-            {g.exampleUrl && (
-              <a href={g.exampleUrl} target="_blank" rel="noopener noreferrer nofollow" className="mt-1 block truncate text-xs text-brand hover:underline">
-                {g.exampleUrl}
-              </a>
-            )}
-          </div>
-        ))}
-        {locked && total > gaps.length && (
-          <div className="relative overflow-hidden rounded-xl border border-line p-4">
-            <div className="select-none blur-[5px]" aria-hidden>
-              <div className="font-semibold">reddit.com · cited 4× for others</div>
-              <div className="font-semibold">trustpilot.com · cited 3× for others</div>
-            </div>
-            <LockOverlay label={`${total - gaps.length} more gaps`} />
-          </div>
-        )}
-        {!gaps.length && <p className="text-sm text-ink-soft">No citation gaps — AI mentions you wherever it cites sources for competitors. 🎉</p>}
+          );
+        })}
       </div>
     </section>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Store checks
+// Fix list (preview)
 // ---------------------------------------------------------------------------
-function StoreChecklist({ tc }: { tc: TechnicalChecks }) {
-  const s = (tc.store ?? {}) as Partial<StoreChecks>;
-  const items: [string, boolean, string][] = [
-    ["Product structured data", !!s.hasProductSchema, "Lets AI read product name, price & stock"],
-    ["Price & availability (Offer)", !!s.hasOfferSchema, "AI can quote your prices"],
-    ["Review stars in data", !!s.hasReviewSchema, "AggregateRating schema"],
-    ["Reviews platform", !!s.hasReviewsWidget, s.reviewProvider ?? "Trustpilot, Judge.me, Yotpo…"],
-    ["Organization data", !!s.hasOrganizationSchema, "Connects brand name to your site"],
-    ["llms.txt", !!tc.llmsTxtFound, "AI-friendly store summary"],
-    ["Sitemap", !!s.hasSitemap, "Helps crawlers find products"],
-    ["Shipping & returns pages", !!(s.hasShippingPage && s.hasReturnsPage), "AI checks policies before recommending"],
-    ["FAQ", !!s.hasFaq, "Quotable answers to buyer questions"],
-    ["About page", !!s.hasAboutPage, "Your brand story"],
-    ["Meta description", !!tc.metaDescription, "One-line summary of what you sell"],
-    ["Social sharing tags", !!s.hasOgTags, "Open Graph title & image"],
-  ];
-  const passed = items.filter((i) => i[1]).length;
+function FixPreview({ data, claim }: { data: PublicAudit; claim?: string | null }) {
+  const recs = data.audit.recommendations ?? [];
+  const hidden = data.totals.recommendations - recs.length;
   return (
-    <section className="card p-6">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-bold">AI Readiness checklist</h2>
-          <p className="text-sm text-ink-soft">Can AI shopping assistants read, understand and trust your store?</p>
+    <section className="card-lg p-6">
+      <h3 className="text-lg font-bold">Your fix list</h3>
+      <p className="mb-4 text-sm text-ink-soft">Ranked by how much each fix should lift your score.</p>
+      <div className="space-y-2">
+        {recs.map((r, i) => (
+          <details key={r.slug} className="group rounded-2xl border border-line p-4" open={i === 0}>
+            <summary className="flex cursor-pointer list-none items-center gap-3">
+              <span className="text-xl">{CATEGORY_ICON[r.category] ?? "✨"}</span>
+              <span className="flex-1 font-semibold">{r.title}</span>
+              <span className="pill bg-emerald-50 font-bold text-emerald-700">+{r.impact}</span>
+            </summary>
+            <p className="mt-3 text-sm text-ink-soft">{r.description}</p>
+            <div className="mt-3"><Steps text={r.how_to} /></div>
+          </details>
+        ))}
+        {hidden > 0 && (
+          <div className="relative overflow-hidden rounded-2xl border border-line p-4">
+            <div className="select-none space-y-1 blur-[5px]" aria-hidden>
+              <div className="font-semibold">⭐ Get featured on the review sites AI trusts +12</div>
+              <div className="font-semibold">🏷️ Add review stars to your product data +10</div>
+            </div>
+            <LockOverlay label={`${hidden} more fixes — free`} />
+          </div>
+        )}
+      </div>
+      <div className="mt-6"><AuthGate claim={claim} title="Get your full fix list — free" subtitle="Plus every AI answer, weekly tracking and your progress score." /></div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Store health
+// ---------------------------------------------------------------------------
+function Health({ data }: { data: PublicAudit }) {
+  const tc = data.audit.technical_checks as TechnicalChecks;
+  const s = (tc.store ?? {}) as Partial<StoreChecks>;
+  const groups: { title: string; icon: string; items: [string, boolean, string][] }[] = [
+    { title: "Can AI read your products?", icon: "🏷️", items: [
+      ["Product details", !!s.hasProductSchema, "Name, price & stock in a format AI understands"],
+      ["Prices", !!s.hasOfferSchema, "AI can quote your prices"],
+      ["Sitemap", !!s.hasSitemap, "AI can find all your products"],
+      ["AI store summary (llms.txt)", !!tc.llmsTxtFound, "A cheat-sheet about your store for AI"],
+    ] },
+    { title: "Does AI trust you?", icon: "⭐", items: [
+      ["Customer reviews", !!s.hasReviewsWidget, s.reviewProvider ?? "Reviews app or platform"],
+      ["Review stars for AI", !!s.hasReviewSchema, "Your rating, readable by AI"],
+      ["Shipping & returns", !!(s.hasShippingPage && s.hasReturnsPage), "AI checks policies before recommending"],
+      ["About page", !!s.hasAboutPage, "Who you are and why you're different"],
+    ] },
+    { title: "Does AI know who you are?", icon: "🪪", items: [
+      ["Brand details", !!s.hasOrganizationSchema, "Links your brand name to your site"],
+      ["Homepage description", !!tc.metaDescription, "One line saying what you sell"],
+      ["FAQ", !!s.hasFaq, "Answers AI can quote"],
+      ["Sharing preview", !!s.hasOgTags, "Title & image for links"],
+    ] },
+  ];
+  const all = groups.flatMap((g) => g.items);
+  const passed = all.filter((i) => i[1]).length;
+  return (
+    <div className="space-y-6">
+      <section className="card-lg p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-bold">Store health</h3>
+            <p className="text-sm text-ink-soft">The basics AI shopping assistants need before they recommend a store.</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <MiniRing value={data.audit.readiness_score} color={grade(data.audit.readiness_score).color} size={64} />
+            <div className="text-sm"><b>{passed}/{all.length}</b> checks passed</div>
+          </div>
         </div>
-        <span className={`text-2xl font-extrabold ${scoreTone(tc.score).text}`}>{passed}/{items.length}</span>
-      </div>
-      <div className="mt-4 grid gap-2 sm:grid-cols-2">
-        {items.map(([label, ok, hint]) => (
-          <div key={label} className="flex items-start gap-2.5 rounded-lg border border-line p-3">
-            <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold ${ok ? "bg-green-100 text-good" : "bg-red-100 text-bad"}`}>{ok ? "✓" : "✕"}</span>
-            <div className="min-w-0">
-              <div className="text-sm font-semibold">{label}</div>
-              <div className="truncate text-xs text-ink-soft">{hint}</div>
+        <div className="mt-5 grid gap-4 md:grid-cols-3">
+          {groups.map((g) => (
+            <div key={g.title} className="rounded-2xl bg-mist p-4">
+              <div className="mb-3 font-bold">{g.icon} {g.title}</div>
+              <ul className="space-y-2.5">
+                {g.items.map(([label, ok, hint]) => (
+                  <li key={label} className="flex items-start gap-2.5">
+                    <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white ${ok ? "bg-emerald-500" : "bg-red-400"}`}>{ok ? "✓" : "!"}</span>
+                    <div><div className="text-sm font-semibold">{label}</div><div className="text-xs text-ink-soft">{hint}</div></div>
+                  </li>
+                ))}
+              </ul>
             </div>
+          ))}
+        </div>
+        <div className="mt-5">
+          <div className="mb-2 text-sm font-bold">🤖 Can AI visit your store?</div>
+          <div className="flex flex-wrap gap-2">
+            {tc.bots?.map((b) => (
+              <span key={b.bot} className={`pill px-3 py-1.5 ${b.status === "blocked" ? "bg-red-50 text-red-600" : b.status === "partial" ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}>
+                {b.status === "blocked" ? "⛔" : b.status === "partial" ? "⚠️" : "✅"} {b.owner}
+              </span>
+            ))}
           </div>
-        ))}
+        </div>
+      </section>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <TrustedSites gaps={data.audit.citation_gaps ?? []} total={data.totals.gaps} locked={!data.unlocked} />
+        <LlmsTxt text={tc.generatedLlmsTxt ?? ""} domain={data.audit.domain} locked={!data.unlocked} />
       </div>
-      <h3 className="mb-2 mt-6 text-sm font-bold">AI crawler access</h3>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {tc.bots?.map((b) => (
-          <div key={b.bot} className="flex items-center justify-between gap-3 rounded-lg border border-line p-3">
-            <div className="min-w-0">
-              <div className="font-mono text-sm font-semibold">{b.bot}</div>
-              <div className="truncate text-xs text-ink-soft">{b.owner}</div>
-            </div>
-            <span className={`pill shrink-0 ${b.status === "allowed" ? "bg-green-50 text-good" : b.status === "partial" ? "bg-amber-50 text-warn" : "bg-red-50 text-bad"}`}>{b.status}</span>
-          </div>
+    </div>
+  );
+}
+
+function TrustedSites({ gaps, total, locked }: { gaps: CitationGap[]; total: number; locked: boolean }) {
+  return (
+    <section className="card-lg p-6">
+      <h3 className="text-lg font-bold">Sites AI trusts (that don&apos;t mention you)</h3>
+      <p className="mb-4 text-sm text-ink-soft">AI reads these when recommending other stores. Get featured and you get recommended.</p>
+      <div className="space-y-2">
+        {gaps.slice(0, 6).map((g) => (
+          <details key={g.domain} className="rounded-2xl border border-line p-3">
+            <summary className="flex cursor-pointer list-none items-center gap-3">
+              <Avatar name={g.sourceName ?? g.domain} size={30} />
+              <span className="flex-1 text-sm font-semibold">{g.sourceName ?? g.domain}</span>
+              <span className="text-xs text-ink-soft">used {g.count}×</span>
+            </summary>
+            {g.howTo && <p className="mt-2 text-sm text-ink-soft">{g.howTo}</p>}
+          </details>
         ))}
+        {locked && total > gaps.length && (
+          <div className="relative h-16 overflow-hidden rounded-2xl border border-line"><LockOverlay label={`${total - gaps.length} more sites`} /></div>
+        )}
+        {!gaps.length && <p className="text-sm text-ink-soft">None found — nice work. 🎉</p>}
       </div>
     </section>
   );
 }
 
 function LlmsTxt({ text, domain, locked }: { text: string; domain: string; locked: boolean }) {
-  const [value, setValue] = useState(text);
   const [copied, setCopied] = useState(false);
   return (
-    <section className="card p-6">
-      <h2 className="text-lg font-bold">Your llms.txt — ready to publish</h2>
-      <p className="mb-3 text-sm text-ink-soft">A plain-English summary of your store for AI engines. Upload it to https://{domain}/llms.txt.</p>
+    <section className="card-lg p-6">
+      <h3 className="text-lg font-bold">Your AI store summary</h3>
+      <p className="mb-3 text-sm text-ink-soft">We wrote an <code>llms.txt</code> file for you. Upload it to {domain}/llms.txt so AI understands your store.</p>
       {locked || !text ? (
-        <div className="relative overflow-hidden rounded-xl border border-line">
-          <pre className="select-none p-4 font-mono text-xs text-ink-soft blur-[4px]" aria-hidden>{`# Your Store\n\n> Handmade goods shipped worldwide…\n\n## Shop\n- [Best sellers](https://${domain}/collections/best-sellers)\n- [New in](https://${domain}/collections/new)`}</pre>
-          <LockOverlay />
-        </div>
+        <div className="relative h-40 overflow-hidden rounded-2xl border border-line bg-mist"><LockOverlay /></div>
       ) : (
         <>
-          <textarea value={value} onChange={(e) => setValue(e.target.value)} rows={12} className="input font-mono text-xs" aria-label="llms.txt contents" />
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              className="btn-primary"
-              onClick={async () => {
-                await navigator.clipboard.writeText(value);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1500);
-              }}
-            >
-              {copied ? "Copied ✓" : "Copy llms.txt"}
-            </button>
-            <a className="btn-ghost" download="llms.txt" href={`data:text/plain;charset=utf-8,${encodeURIComponent(value)}`}>Download</a>
+          <pre className="max-h-52 overflow-auto rounded-2xl bg-ink p-4 font-mono text-xs text-slate-200">{text}</pre>
+          <div className="mt-3 flex gap-2">
+            <button className="btn-primary" onClick={async () => { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? "Copied ✓" : "Copy"}</button>
+            <a className="btn-ghost" download="llms.txt" href={`data:text/plain;charset=utf-8,${encodeURIComponent(text)}`}>Download</a>
           </div>
         </>
       )}
@@ -402,40 +456,55 @@ function LlmsTxt({ text, domain, locked }: { text: string; domain: string; locke
 }
 
 // ---------------------------------------------------------------------------
-// Report
+// Report shell with simple tabs
 // ---------------------------------------------------------------------------
 export default function StoreReport({ data, claim, tasks }: { data: PublicAudit; claim?: string | null; tasks?: SiteTask[] }) {
-  const { audit, results, unlocked, demoMode } = data;
-  const tc = audit.technical_checks as TechnicalChecks;
-  const brand = tc.brandName ?? audit.domain;
-  const groups = useMemo(() => groupResults(results), [results]);
+  const [tab, setTab] = useState<Tab>("overview");
+  const todo = tasks?.filter((t) => t.status === "todo").length ?? data.totals.recommendations;
+  const tabs: { key: Tab; label: string; badge?: number }[] = [
+    { key: "overview", label: "Overview" },
+    { key: "answers", label: "What AI says" },
+    { key: "fixes", label: "Fix list", badge: todo },
+    { key: "health", label: "Store health" },
+  ];
+  const go = (t: Tab) => {
+    setTab(t);
+    document.getElementById("report-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <div className="space-y-6">
-      {demoMode && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <b>Demo data:</b> AI platform keys aren&apos;t connected yet, so the AI answers below are simulated. Store checks are real.
+      {data.demoMode && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <b>Preview mode:</b> AI answers are simulated until AI platform keys are connected. Store health checks are real.
         </div>
       )}
-      <Hero data={data} />
-      <div className="grid gap-6 lg:grid-cols-2">
-        <ShareOfVoice data={data} />
-        {tasks ? <TaskList tasks={tasks} compact /> : <RecommendationPreview recs={audit.recommendations ?? []} total={data.totals.recommendations} claim={claim} />}
-      </div>
-      <section className="card p-6">
-        <h2 className="text-lg font-bold">What AI says when shoppers ask</h2>
-        <p className="mb-4 text-sm text-ink-soft">Real buyer questions asked on each AI platform. Green = you were recommended (with rank).</p>
-        <div className="space-y-2.5">
-          {groups.map((g) => (
-            <PromptRow key={g.key} group={g} brand={brand} />
+      <div id="report-tabs" className="sticky top-14 z-20 -mx-1 scroll-mt-20 overflow-x-auto px-1 py-2 backdrop-blur">
+        <div className="inline-flex gap-1 rounded-2xl border border-line bg-white p-1 shadow-sm">
+          {tabs.map((t) => (
+            <button key={t.key} onClick={() => go(t.key)} className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition ${tab === t.key ? "bg-ink text-white" : "text-ink-soft hover:text-ink"}`}>
+              {t.label}
+              {t.badge ? <span className={`rounded-full px-1.5 text-[11px] ${tab === t.key ? "bg-white/20" : "bg-brand-soft text-brand"}`}>{t.badge}</span> : null}
+            </button>
           ))}
         </div>
-      </section>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Gaps gaps={audit.citation_gaps ?? []} total={data.totals.gaps} locked={!unlocked} />
-        <StoreChecklist tc={tc} />
       </div>
-      <LlmsTxt text={tc.generatedLlmsTxt ?? ""} domain={audit.domain} locked={!unlocked} />
+
+      {tab === "overview" && (
+        <div className="space-y-6">
+          <Verdict data={data} onFixes={() => go("fixes")} />
+          <PlatformCards data={data} />
+          <div className="grid gap-6 lg:grid-cols-2">
+            <WhatShoppersSee data={data} />
+            <Leaderboard data={data} />
+          </div>
+          <NextMoves data={data} tasks={tasks} />
+          {!data.unlocked && <div className="card-lg p-6"><AuthGate claim={claim} title="Track your store & unlock everything — free" subtitle="Full fix list, every AI answer, weekly rescans and your progress over time." /></div>}
+        </div>
+      )}
+      {tab === "answers" && <Answers data={data} />}
+      {tab === "fixes" && (tasks ? <TaskList tasks={tasks} /> : <FixPreview data={data} claim={claim} />)}
+      {tab === "health" && <Health data={data} />}
     </div>
   );
 }

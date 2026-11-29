@@ -51,7 +51,7 @@ export default function AuthGate({
   }
 
   return (
-    <div className={compact ? "" : "card mx-auto max-w-md p-6 text-center shadow-xl shadow-brand/10"}>
+    <div className={compact ? "" : "mx-auto max-w-md text-center"}>
       {!compact && (
         <>
           <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-full bg-brand-soft text-xl text-brand">🔓</div>

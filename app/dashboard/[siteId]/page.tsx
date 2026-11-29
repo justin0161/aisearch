@@ -50,7 +50,7 @@ export default async function SitePage({ params, searchParams }: { params: Promi
     supabase.from("sites").select("id, domain").order("created_at"),
     supabase.from("audits").select("id, brand_score, readiness_score, created_at").eq("site_id", siteId).order("created_at", { ascending: false }).limit(24),
     supabase.from("site_tasks").select("*").eq("site_id", siteId).order("impact", { ascending: false }),
-    supabase.from("tips").select("*").eq("is_active", true).order("published_at", { ascending: false }).limit(3),
+    supabase.from("tips").select("*").eq("is_active", true).order("published_at", { ascending: false }).limit(2),
     supabase.from("profiles").select("is_admin").eq("id", user.id).maybeSingle(),
   ]);
   if (!site) notFound();
@@ -86,12 +86,12 @@ export default async function SitePage({ params, searchParams }: { params: Promi
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <section className="card p-6">
+        <section className="card-lg p-6">
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
-              <h2 className="text-lg font-bold">Your progress</h2>
+              <h2 className="text-lg font-bold">Your score over time</h2>
               <p className="text-sm text-ink-soft">
-                <span className="font-semibold text-brand">━ AI Visibility</span> · <span className="font-semibold text-indigo-300">┅ AI Readiness</span> · {history?.length ?? 0} scans
+                <span className="font-semibold text-brand">━ AI visibility</span> · <span className="font-semibold text-indigo-300">┅ Store health</span> · {history?.length ?? 0} scans
               </p>
             </div>
             <div className="text-right">
@@ -111,14 +111,14 @@ export default async function SitePage({ params, searchParams }: { params: Promi
             )}
           </div>
           <div className="mt-4 grid grid-cols-3 gap-3 text-center">
-            <div className="rounded-xl bg-mist p-3"><div className="text-xl font-extrabold">{latest?.readiness_score ?? "—"}</div><div className="text-xs text-ink-soft">AI Readiness</div></div>
+            <div className="rounded-xl bg-mist p-3"><div className="text-xl font-extrabold">{latest?.readiness_score ?? "—"}</div><div className="text-xs text-ink-soft">Store health</div></div>
             <div className="rounded-xl bg-mist p-3"><div className="text-xl font-extrabold">{doneCount}</div><div className="text-xs text-ink-soft">Fixes completed</div></div>
             <div className="rounded-xl bg-mist p-3"><div className="text-xl font-extrabold">{(tasks ?? []).filter((t) => t.status === "todo").length}</div><div className="text-xs text-ink-soft">Fixes to do</div></div>
           </div>
         </section>
 
-        <section className="card p-6">
-          <h2 className="text-lg font-bold">💡 AI search tips</h2>
+        <section className="card-lg p-6">
+          <h2 className="text-lg font-bold">💡 Tips for this week</h2>
           <div className="mt-3 space-y-3">
             {(tips ?? []).map((t) => (
               <div key={t.id} className="rounded-xl bg-mist p-3">
@@ -142,7 +142,7 @@ export default async function SitePage({ params, searchParams }: { params: Promi
           <StoreReport data={data} tasks={(tasks ?? []) as SiteTask[]} />
         </>
       ) : (
-        <div className="card p-8 text-center text-ink-soft">No scans yet — hit “Rescan now”.</div>
+        <div className="card-lg p-8 text-center text-ink-soft">No scans yet — hit “Rescan now”.</div>
       )}
     </main>
   );
