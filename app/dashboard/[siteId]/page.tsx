@@ -21,14 +21,14 @@ function Trend({ points }: { points: { brand_score: number; readiness_score: num
     <svg viewBox={`0 0 ${w} ${h}`} className="h-auto w-full" role="img" aria-label="Score history">
       {[0, 50, 100].map((g) => (
         <g key={g}>
-          <line x1={pad} x2={w - pad} y1={y(g)} y2={y(g)} stroke="#eef0f5" />
+          <line x1={pad} x2={w - pad} y1={y(g)} y2={y(g)} stroke="rgba(255,255,255,0.08)" />
           <text x={4} y={y(g) + 4} fontSize="10" fill="#94a3b8">{g}</text>
         </g>
       ))}
-      <path d={line("readiness_score")} fill="none" stroke="#a5b4fc" strokeWidth="2.5" strokeDasharray="5 4" />
-      <path d={line("brand_score")} fill="none" stroke="#4f46e5" strokeWidth="3" />
+      <path d={line("readiness_score")} fill="none" stroke="#38bdf8" strokeWidth="2.5" strokeDasharray="5 4" />
+      <path d={line("brand_score")} fill="none" stroke="#8b5cf6" strokeWidth="3" />
       {pts.map((p, i) => (
-        <circle key={i} cx={x(i)} cy={y(p.brand_score)} r="4" fill="#4f46e5">
+        <circle key={i} cx={x(i)} cy={y(p.brand_score)} r="4" fill="#8b5cf6">
           <title>{`${new Date(p.created_at).toLocaleDateString()}: ${p.brand_score}`}</title>
         </circle>
       ))}
@@ -91,7 +91,7 @@ export default async function SitePage({ params, searchParams }: { params: Promi
             <div>
               <h2 className="text-lg font-bold">Your score over time</h2>
               <p className="text-sm text-ink-soft">
-                <span className="font-semibold text-brand">━ AI visibility</span> · <span className="font-semibold text-indigo-300">┅ Store health</span> · {history?.length ?? 0} scans
+                <span className="font-semibold text-brand">━ AI visibility</span> · <span className="font-semibold text-sky-300">┅ Store health</span> · {history?.length ?? 0} scans
               </p>
             </div>
             <div className="text-right">
@@ -124,7 +124,7 @@ export default async function SitePage({ params, searchParams }: { params: Promi
               <div key={t.id} className="rounded-xl bg-mist p-3">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-semibold">{t.title}</span>
-                  {t.platform && <span className="pill bg-white text-ink-soft">{t.platform}</span>}
+                  {t.platform && <span className="pill bg-panel text-ink-soft">{t.platform}</span>}
                 </div>
                 <p className="mt-1 text-sm text-ink-soft">{t.body}</p>
                 {t.link_url && <a href={t.link_url} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-brand">Learn more →</a>}

@@ -39,9 +39,9 @@ export function useCountUp(target: number, ms = 1200) {
 }
 
 export function scoreTone(n: number) {
-  if (n >= 70) return { text: "text-good", stroke: "#059669", label: "Strong" };
-  if (n >= 40) return { text: "text-warn", stroke: "#d97706", label: "Fair" };
-  return { text: "text-bad", stroke: "#dc2626", label: "Low" };
+  if (n >= 70) return { text: "text-good", stroke: "#34d399", label: "Strong" };
+  if (n >= 40) return { text: "text-warn", stroke: "#fbbf24", label: "Fair" };
+  return { text: "text-bad", stroke: "#fb7185", label: "Low" };
 }
 
 export function ScoreRing({ value, size = 168, label, animate = true }: { value: number; size?: number; label?: string; animate?: boolean }) {
@@ -53,7 +53,7 @@ export function ScoreRing({ value, size = 168, label, animate = true }: { value:
   const tone = scoreTone(value);
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${label ?? "Score"} ${value} out of 100`}>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#eef0f5" strokeWidth={stroke} />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={stroke} />
       <circle
         cx={size / 2}
         cy={size / 2}
@@ -65,7 +65,7 @@ export function ScoreRing({ value, size = 168, label, animate = true }: { value:
         strokeDasharray={`${(v / 100) * c} ${c}`}
         transform={`rotate(-90 ${size / 2} ${size / 2})`}
       />
-      <text x="50%" y="50%" dy="0.1em" textAnchor="middle" dominantBaseline="middle" fontSize={size * 0.3} fontWeight="800" fill="#0b1220">
+      <text x="50%" y="50%" dy="0.1em" textAnchor="middle" dominantBaseline="middle" fontSize={size * 0.3} fontWeight="800" fill="#f5f7fb">
         {v}
       </text>
       <text x="50%" y="50%" dy={size * 0.22} textAnchor="middle" fontSize={size * 0.08} fill="#64748b">
@@ -75,7 +75,7 @@ export function ScoreRing({ value, size = 168, label, animate = true }: { value:
   );
 }
 
-export function Bar({ value, color = "#4f46e5" }: { value: number; color?: string }) {
+export function Bar({ value, color = "#8b5cf6" }: { value: number; color?: string }) {
   return (
     <div className="h-2 w-full overflow-hidden rounded-full bg-mist">
       <div className="h-full rounded-full transition-all duration-1000" style={{ width: `${Math.max(2, Math.min(100, value))}%`, background: color }} />
@@ -85,7 +85,7 @@ export function Bar({ value, color = "#4f46e5" }: { value: number; color?: strin
 
 export function Markdownish({ text }: { text: string }) {
   return (
-    <div className="space-y-1.5 text-sm leading-relaxed text-slate-700">
+    <div className="space-y-1.5 text-sm leading-relaxed text-slate-300">
       {text.split(/\n+/).map((line, i) => {
         const clean = line.replace(/^#+\s*/, "");
         const parts = clean.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/g).map((p, j) => {
@@ -103,7 +103,7 @@ export function Markdownish({ text }: { text: string }) {
 export function Steps({ text }: { text: string }) {
   const steps = text.replace(/\\n/g, "\n").split(/\n+/).map((s) => s.replace(/^\d+[.)]\s*/, "").trim()).filter(Boolean);
   return (
-    <ol className="space-y-1.5 text-sm text-slate-700">
+    <ol className="space-y-1.5 text-sm text-slate-300">
       {steps.map((s, i) => (
         <li key={i} className="flex gap-2">
           <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-brand-soft text-[11px] font-bold text-brand">{i + 1}</span>
@@ -116,8 +116,8 @@ export function Steps({ text }: { text: string }) {
 
 export function LockOverlay({ label = "Free with signup" }: { label?: string }) {
   return (
-    <div className="absolute inset-0 grid place-items-center bg-white/50">
-      <span className="pill bg-ink px-3 py-1 text-white">🔒 {label}</span>
+    <div className="absolute inset-0 grid place-items-center bg-black/40">
+      <span className="pill bg-white px-3 py-1 text-black">🔒 {label}</span>
     </div>
   );
 }

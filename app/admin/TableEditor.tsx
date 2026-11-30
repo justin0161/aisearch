@@ -47,7 +47,7 @@ function Editor({ cfg, tab, row, onDone }: { cfg: TableConfig; tab: string; row:
       </div>
 
       {tab === "prompts" && (
-        <details className="rounded-lg border border-line bg-white p-3">
+        <details className="rounded-lg border border-line bg-panel p-3">
           <summary className="cursor-pointer text-sm font-semibold">Test this prompt live</summary>
           <div className="mt-3 grid gap-2 sm:grid-cols-4">
             {(Object.keys(vars) as (keyof typeof vars)[]).map((k) => (
@@ -135,9 +135,9 @@ export default function TableEditor({ tab, cfg, rows }: { tab: string; cfg: Tabl
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{String(r[cfg.titleKey] ?? "")}</span>
                   {"category" in r && r.category ? <span className="pill bg-mist text-ink-soft">{String(r.category)}</span> : null}
-                  {r.is_free_preview ? <span className="pill bg-green-50 text-good">free preview</span> : null}
+                  {r.is_free_preview ? <span className="pill bg-emerald-500/100/10 text-good">free preview</span> : null}
                   {"impact" in r ? <span className="pill bg-brand-soft text-brand">+{String(r.impact)} pts</span> : null}
-                  {r.is_active === false ? <span className="pill bg-red-50 text-bad">inactive</span> : null}
+                  {r.is_active === false ? <span className="pill bg-rose-500/10 text-bad">inactive</span> : null}
                 </div>
                 <p className="mt-1 line-clamp-2 text-sm text-ink-soft">{String(r[cfg.subtitleKey] ?? "")}</p>
               </div>

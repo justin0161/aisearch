@@ -3,11 +3,11 @@
 import { useCountUp, PlatformBadge, PLATFORMS } from "@/components/ui";
 
 export function grade(score: number) {
-  if (score >= 80) return { letter: "A", color: "#059669", bg: "#ecfdf5", word: "Excellent" };
-  if (score >= 65) return { letter: "B", color: "#65a30d", bg: "#f7fee7", word: "Good" };
-  if (score >= 50) return { letter: "C", color: "#d97706", bg: "#fffbeb", word: "Average" };
-  if (score >= 30) return { letter: "D", color: "#ea580c", bg: "#fff7ed", word: "Weak" };
-  return { letter: "F", color: "#dc2626", bg: "#fef2f2", word: "Invisible" };
+  if (score >= 80) return { letter: "A", color: "#34d399", bg: "rgba(52,211,153,0.12)", word: "Excellent" };
+  if (score >= 65) return { letter: "B", color: "#a3e635", bg: "rgba(163,230,53,0.12)", word: "Good" };
+  if (score >= 50) return { letter: "C", color: "#fbbf24", bg: "rgba(251,191,36,0.12)", word: "Average" };
+  if (score >= 30) return { letter: "D", color: "#fb923c", bg: "rgba(251,146,60,0.12)", word: "Weak" };
+  return { letter: "F", color: "#fb7185", bg: "rgba(251,113,133,0.12)", word: "Invisible" };
 }
 
 /** Semicircle speedometer with a red→amber→green arc and animated needle. */
@@ -32,11 +32,11 @@ export function Gauge({ value, size = 260 }: { value: number; size?: number }) {
           <stop offset="100%" stopColor="#10b981" />
         </linearGradient>
       </defs>
-      <path d={arc} fill="none" stroke="#eef0f5" strokeWidth="20" strokeLinecap="round" />
+      <path d={arc} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="20" strokeLinecap="round" />
       <path d={arc} fill="none" stroke="url(#gauge-grad)" strokeWidth="20" strokeLinecap="round" strokeDasharray={`${(v / 100) * Math.PI * r} ${Math.PI * r}`} />
-      <line x1={cx} y1={cy} x2={nx} y2={ny} stroke="#0b1220" strokeWidth="5" strokeLinecap="round" />
-      <circle cx={cx} cy={cy} r="10" fill="#0b1220" />
-      <text x={cx} y={cy + 58} textAnchor="middle" fontSize={w * 0.19} fontWeight="800" fill="#0b1220">{v}<tspan fontSize={w * 0.07} fill="#94a3b8" fontWeight="600">/100</tspan></text>
+      <line x1={cx} y1={cy} x2={nx} y2={ny} stroke="#f5f7fb" strokeWidth="5" strokeLinecap="round" />
+      <circle cx={cx} cy={cy} r="10" fill="#f5f7fb" />
+      <text x={cx} y={cy + 58} textAnchor="middle" fontSize={w * 0.19} fontWeight="800" fill="#f5f7fb">{v}<tspan fontSize={w * 0.07} fill="#94a3b8" fontWeight="600">/100</tspan></text>
       <text x={cx - r} y={cy + 2} dy="1em" textAnchor="middle" fontSize="11" fill="#94a3b8">0</text>
       <text x={cx + r} y={cy + 2} dy="1em" textAnchor="middle" fontSize="11" fill="#94a3b8">100</text>
     </svg>
@@ -60,7 +60,7 @@ export function Avatar({ name, you = false, size = 36 }: { name: string; you?: b
   return (
     <span
       className={`grid shrink-0 place-items-center rounded-full font-bold text-white ${you ? "ring-4 ring-brand/25" : ""}`}
-      style={{ width: size, height: size, fontSize: size * 0.38, background: you ? "linear-gradient(135deg,#4f46e5,#a855f7)" : AVATAR_COLORS[h % AVATAR_COLORS.length] }}
+      style={{ width: size, height: size, fontSize: size * 0.38, background: you ? "linear-gradient(135deg,#8b5cf6,#38bdf8)" : AVATAR_COLORS[h % AVATAR_COLORS.length] }}
     >
       {initials}
     </span>
@@ -75,9 +75,9 @@ export function MiniRing({ value, color, size = 64 }: { value: number; color: st
   const c = 2 * Math.PI * r;
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#eef0f5" strokeWidth={s} />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={s} />
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={s} strokeLinecap="round" strokeDasharray={`${(v / 100) * c} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
-      <text x="50%" y="50%" dy="0.35em" textAnchor="middle" fontSize={size * 0.28} fontWeight="800" fill="#0b1220">{v}</text>
+      <text x="50%" y="50%" dy="0.35em" textAnchor="middle" fontSize={size * 0.28} fontWeight="800" fill="#f5f7fb">{v}</text>
     </svg>
   );
 }
@@ -96,15 +96,15 @@ function highlight(text: string, names: { name: string; cls: string }[]) {
 export function AIChat({ provider, question, answer, brand, competitor, maxLines = 7 }: { provider: string; question: string; answer: string; brand: string; competitor?: string; maxLines?: number }) {
   const p = PLATFORMS[provider] ?? { label: provider, color: "#64748b" };
   const lines = answer.replace(/\*\*/g, "").split(/\n+/).filter(Boolean).slice(0, maxLines);
-  const names = [{ name: brand, cls: "bg-indigo-100 text-indigo-700" }, ...(competitor ? [{ name: competitor, cls: "bg-rose-100 text-rose-700" }] : [])];
+  const names = [{ name: brand, cls: "bg-violet-500/25 text-violet-200" }, ...(competitor ? [{ name: competitor, cls: "bg-rose-500/25 text-rose-200" }] : [])];
   return (
     <div className="space-y-3">
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-2xl rounded-br-md bg-ink px-4 py-2.5 text-sm text-white shadow">{question}</div>
+        <div className="max-w-[85%] rounded-2xl rounded-br-md bg-white px-4 py-2.5 text-sm text-black shadow">{question}</div>
       </div>
       <div className="flex items-start gap-2.5">
         <PlatformBadge id={provider} size={30} />
-        <div className="max-w-[90%] rounded-2xl rounded-tl-md border border-line bg-white px-4 py-3 text-sm leading-relaxed text-slate-700 shadow-sm">
+        <div className="max-w-[90%] rounded-2xl rounded-tl-md border border-line bg-panel px-4 py-3 text-sm leading-relaxed text-slate-300 shadow-sm">
           <div className="mb-1 text-xs font-bold" style={{ color: p.color }}>{p.label}</div>
           {lines.map((l, i) => (
             <p key={i} className={/^\d+[.)]/.test(l) ? "pl-1" : "mb-1"}>{highlight(l.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1"), names)}</p>

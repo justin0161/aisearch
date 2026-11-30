@@ -96,13 +96,13 @@ export default function Scanner({ signedIn = false, compact = false, onDark = fa
 
   return (
     <div>
-      <form onSubmit={submit} className={`mx-auto max-w-2xl rounded-2xl text-left ${onDark ? "bg-white/10 p-2 ring-1 ring-white/20 backdrop-blur" : compact ? "card p-2" : "card p-2 shadow-2xl shadow-brand/15"}`}>
+      <form onSubmit={submit} className={`mx-auto max-w-2xl rounded-2xl text-left ${onDark ? "glow-border bg-white/[0.04] p-2 backdrop-blur-xl" : compact ? "card p-2" : "card glow-border p-2"}`}>
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
             <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg">🛍️</span>
             <input
               id="domain"
-              className="h-14 w-full rounded-xl border-0 bg-white pl-12 pr-4 text-base text-ink outline-none ring-brand/30 placeholder:text-slate-400 focus:ring-4"
+              className="h-14 w-full rounded-xl border border-white/10 bg-[#0b0e1a]/80 pl-12 pr-4 text-base text-ink outline-none ring-brand/30 placeholder:text-slate-500 focus:ring-4"
               placeholder="yourstore.com"
               value={domain}
               onChange={(e) => setDomain(e.target.value)}
@@ -111,13 +111,13 @@ export default function Scanner({ signedIn = false, compact = false, onDark = fa
               aria-label="Your store's web address"
             />
           </div>
-          <button className="h-14 rounded-xl bg-gradient-to-r from-brand to-violet-600 px-7 text-base font-bold text-white shadow-lg shadow-brand/30 transition hover:brightness-110 disabled:opacity-70" disabled={running}>
+          <button className="h-14 rounded-xl bg-white px-7 text-base font-bold text-black shadow-[0_8px_30px_-6px_rgba(255,255,255,0.45)] transition hover:brightness-110 disabled:opacity-70" disabled={running}>
             {running ? "Scanning…" : "Scan my store →"}
           </button>
         </div>
         {showCompetitor && (
           <input
-            className="mt-2 h-11 w-full rounded-xl bg-white px-4 text-sm text-ink outline-none"
+            className="mt-2 h-11 w-full rounded-xl border border-white/10 bg-[#0b0e1a]/80 px-4 text-sm text-ink outline-none"
             placeholder="competitor.com (optional)"
             value={competitor}
             onChange={(e) => setCompetitor(e.target.value)}

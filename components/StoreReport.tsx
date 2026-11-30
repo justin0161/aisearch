@@ -18,9 +18,9 @@ const CATEGORY_ICON: Record<string, string> = {
 };
 
 function platformStatus(score: number, mentioned: number) {
-  if (mentioned === 0) return { word: "Never mentions you", cls: "bg-red-50 text-red-600", dot: "🔴" };
-  if (score >= 60) return { word: "Recommends you", cls: "bg-emerald-50 text-emerald-700", dot: "🟢" };
-  return { word: "Sometimes", cls: "bg-amber-50 text-amber-700", dot: "🟡" };
+  if (mentioned === 0) return { word: "Never mentions you", cls: "bg-rose-500/10 text-rose-300", dot: "🔴" };
+  if (score >= 60) return { word: "Recommends you", cls: "bg-emerald-500/10 text-emerald-300", dot: "🟢" };
+  return { word: "Sometimes", cls: "bg-amber-500/10 text-amber-200", dot: "🟡" };
 }
 
 // ---------------------------------------------------------------------------
@@ -64,7 +64,7 @@ function Verdict({ data, onFixes }: { data: PublicAudit; onFixes: () => void }) 
   const tc = audit.technical_checks as TechnicalChecks;
   const g = grade(audit.brand_score);
   return (
-    <section className="card-lg fade-up overflow-hidden">
+    <section className="card-lg glow-border fade-up overflow-hidden">
       <div className="grid items-center gap-6 p-6 sm:p-8 md:grid-cols-[300px_1fr]">
         <div className="text-center">
           <Gauge value={audit.brand_score} />
@@ -111,7 +111,7 @@ function PlatformCards({ data }: { data: PublicAudit }) {
                 <PlatformBadge id={p.provider} size={24} />
                 <span className="text-sm font-bold">{p.label}</span>
               </div>
-              <div className="my-2"><MiniRing value={p.score} color={PLATFORMS[p.provider]?.color ?? "#4f46e5"} size={84} /></div>
+              <div className="my-2"><MiniRing value={p.score} color={PLATFORMS[p.provider]?.color ?? "#8b5cf6"} size={84} /></div>
               <span className={`pill px-2.5 py-1 ${st.cls}`}>{st.word}</span>
               <span className="mt-1 text-xs text-ink-soft">{p.mentioned} of {p.total} answers</span>
             </div>
@@ -138,14 +138,14 @@ function WhatShoppersSee({ data }: { data: PublicAudit }) {
       <h3 className="text-lg font-bold">What a shopper sees</h3>
       <p className="mb-4 text-sm text-ink-soft">
         A real question asked on {label}.{" "}
-        {ex.brand_mentioned ? <span className="font-semibold text-emerald-700">You were mentioned{ex.brand_rank ? ` at #${ex.brand_rank}` : ""}. </span> : <span className="font-semibold text-red-600">You weren&apos;t mentioned. </span>}
+        {ex.brand_mentioned ? <span className="font-semibold text-emerald-300">You were mentioned{ex.brand_rank ? ` at #${ex.brand_rank}` : ""}. </span> : <span className="font-semibold text-rose-300">You weren&apos;t mentioned. </span>}
       </p>
-      <div className="rounded-2xl bg-gradient-to-b from-mist to-white p-4">
+      <div className="rounded-2xl bg-gradient-to-b from-white/[0.04] to-transparent p-4">
         <AIChat provider={ex.provider} question={ex.rendered_prompt} answer={ex.response_text ?? ""} brand={brand} competitor={tc.competitorName} />
       </div>
       <div className="mt-3 flex flex-wrap gap-3 text-xs text-ink-soft">
-        <span><mark className="rounded bg-indigo-100 px-1 text-indigo-700">You</mark></span>
-        {tc.competitorName && <span><mark className="rounded bg-rose-100 px-1 text-rose-700">Top competitor</mark></span>}
+        <span><mark className="rounded bg-violet-500/25 px-1 text-violet-200">You</mark></span>
+        {tc.competitorName && <span><mark className="rounded bg-rose-500/25 px-1 text-rose-200">Top competitor</mark></span>}
       </div>
     </section>
   );
@@ -175,7 +175,7 @@ function Leaderboard({ data }: { data: PublicAudit }) {
                 <span className="font-bold">{s.share}%</span>
               </div>
               <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-mist">
-                <div className="h-full rounded-full transition-all duration-1000" style={{ width: `${Math.max(3, (s.share / max) * 100)}%`, background: s.isYou ? "linear-gradient(90deg,#4f46e5,#a855f7)" : "#cbd5e1" }} />
+                <div className="h-full rounded-full transition-all duration-1000" style={{ width: `${Math.max(3, (s.share / max) * 100)}%`, background: s.isYou ? "linear-gradient(90deg,#8b5cf6,#38bdf8)" : "rgba(255,255,255,0.16)" }} />
               </div>
             </div>
           </li>
@@ -191,7 +191,7 @@ function MoveCard({ n, title, description, how, impact, effort, category }: { n:
     <div className="card-lg flex flex-col p-5">
       <div className="flex items-center justify-between">
         <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-soft text-xl">{CATEGORY_ICON[category] ?? "✨"}</span>
-        <span className="pill bg-emerald-50 px-2.5 py-1 text-sm font-bold text-emerald-700">+{impact} pts</span>
+        <span className="pill bg-emerald-500/10 px-2.5 py-1 text-sm font-bold text-emerald-300">+{impact} pts</span>
       </div>
       <div className="mt-3 text-xs font-semibold uppercase tracking-wide text-ink-soft">Move {n} · {effort}</div>
       <h4 className="mt-1 font-bold leading-snug">{title}</h4>
@@ -264,7 +264,7 @@ function Answers({ data }: { data: PublicAudit }) {
                   {g.rows.map((r) => (
                     <span key={r.id} className="relative" title={`${PLATFORMS[r.provider]?.label}: ${r.brand_mentioned ? "recommended you" : "didn't mention you"}`}>
                       <PlatformBadge id={r.provider} size={24} />
-                      <span className={`absolute -bottom-1 -right-1 h-3 w-3 rounded-full border-2 border-white ${r.brand_mentioned ? "bg-emerald-500" : "bg-red-500"}`} />
+                      <span className={`absolute -bottom-1 -right-1 h-3 w-3 rounded-full border-2 border-[#0b0e1a] ${r.brand_mentioned ? "bg-emerald-500/100" : "bg-rose-500/100"}`} />
                     </span>
                   ))}
                 </span>
@@ -273,7 +273,7 @@ function Answers({ data }: { data: PublicAudit }) {
                 <div className="border-t border-line p-4">
                   <div className="mb-3 flex flex-wrap gap-1.5">
                     {g.rows.map((r) => (
-                      <button key={r.id} onClick={() => setTab({ ...tab, [g.key]: r.provider })} className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${r.provider === current.provider ? "border-ink bg-ink text-white" : "border-line"}`}>
+                      <button key={r.id} onClick={() => setTab({ ...tab, [g.key]: r.provider })} className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${r.provider === current.provider ? "border-white bg-white text-black" : "border-line"}`}>
                         {PLATFORMS[r.provider]?.label ?? r.provider} {r.brand_mentioned ? "🟢" : "🔴"}
                       </button>
                     ))}
@@ -313,7 +313,7 @@ function FixPreview({ data, claim }: { data: PublicAudit; claim?: string | null 
             <summary className="flex cursor-pointer list-none items-center gap-3">
               <span className="text-xl">{CATEGORY_ICON[r.category] ?? "✨"}</span>
               <span className="flex-1 font-semibold">{r.title}</span>
-              <span className="pill bg-emerald-50 font-bold text-emerald-700">+{r.impact}</span>
+              <span className="pill bg-emerald-500/10 font-bold text-emerald-300">+{r.impact}</span>
             </summary>
             <p className="mt-3 text-sm text-ink-soft">{r.description}</p>
             <div className="mt-3"><Steps text={r.how_to} /></div>
@@ -382,7 +382,7 @@ function Health({ data }: { data: PublicAudit }) {
               <ul className="space-y-2.5">
                 {g.items.map(([label, ok, hint]) => (
                   <li key={label} className="flex items-start gap-2.5">
-                    <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white ${ok ? "bg-emerald-500" : "bg-red-400"}`}>{ok ? "✓" : "!"}</span>
+                    <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white ${ok ? "bg-emerald-500/100" : "bg-red-400"}`}>{ok ? "✓" : "!"}</span>
                     <div><div className="text-sm font-semibold">{label}</div><div className="text-xs text-ink-soft">{hint}</div></div>
                   </li>
                 ))}
@@ -394,7 +394,7 @@ function Health({ data }: { data: PublicAudit }) {
           <div className="mb-2 text-sm font-bold">🤖 Can AI visit your store?</div>
           <div className="flex flex-wrap gap-2">
             {tc.bots?.map((b) => (
-              <span key={b.bot} className={`pill px-3 py-1.5 ${b.status === "blocked" ? "bg-red-50 text-red-600" : b.status === "partial" ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}>
+              <span key={b.bot} className={`pill px-3 py-1.5 ${b.status === "blocked" ? "bg-rose-500/10 text-rose-300" : b.status === "partial" ? "bg-amber-500/10 text-amber-200" : "bg-emerald-500/10 text-emerald-300"}`}>
                 {b.status === "blocked" ? "⛔" : b.status === "partial" ? "⚠️" : "✅"} {b.owner}
               </span>
             ))}
@@ -444,7 +444,7 @@ function LlmsTxt({ text, domain, locked }: { text: string; domain: string; locke
         <div className="relative h-40 overflow-hidden rounded-2xl border border-line bg-mist"><LockOverlay /></div>
       ) : (
         <>
-          <pre className="max-h-52 overflow-auto rounded-2xl bg-ink p-4 font-mono text-xs text-slate-200">{text}</pre>
+          <pre className="max-h-52 overflow-auto rounded-2xl border border-line bg-black/50 p-4 font-mono text-xs text-slate-200">{text}</pre>
           <div className="mt-3 flex gap-2">
             <button className="btn-primary" onClick={async () => { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? "Copied ✓" : "Copy"}</button>
             <a className="btn-ghost" download="llms.txt" href={`data:text/plain;charset=utf-8,${encodeURIComponent(text)}`}>Download</a>
@@ -475,16 +475,16 @@ export default function StoreReport({ data, claim, tasks }: { data: PublicAudit;
   return (
     <div className="space-y-6">
       {data.demoMode && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <div className="rounded-2xl border border-amber-400/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
           <b>Preview mode:</b> AI answers are simulated until AI platform keys are connected. Store health checks are real.
         </div>
       )}
       <div id="report-tabs" className="sticky top-14 z-20 -mx-1 scroll-mt-20 overflow-x-auto px-1 py-2 backdrop-blur">
-        <div className="inline-flex gap-1 rounded-2xl border border-line bg-white p-1 shadow-sm">
+        <div className="inline-flex gap-1 rounded-2xl border border-white/10 bg-[#0b0e1a]/80 p-1 shadow-lg backdrop-blur-xl">
           {tabs.map((t) => (
-            <button key={t.key} onClick={() => go(t.key)} className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition ${tab === t.key ? "bg-ink text-white" : "text-ink-soft hover:text-ink"}`}>
+            <button key={t.key} onClick={() => go(t.key)} className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition ${tab === t.key ? "bg-white text-black" : "text-ink-soft hover:text-ink"}`}>
               {t.label}
-              {t.badge ? <span className={`rounded-full px-1.5 text-[11px] ${tab === t.key ? "bg-white/20" : "bg-brand-soft text-brand"}`}>{t.badge}</span> : null}
+              {t.badge ? <span className={`rounded-full px-1.5 text-[11px] ${tab === t.key ? "bg-black/10" : "bg-brand-soft text-violet-300"}`}>{t.badge}</span> : null}
             </button>
           ))}
         </div>

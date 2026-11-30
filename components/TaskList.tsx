@@ -38,12 +38,12 @@ export default function TaskList({ tasks: initial, compact = false }: { tasks: S
         <Bar value={pct} />
       </div>
       <div className="mt-4 flex gap-1.5 text-xs">
-        <button className={`pill ${!showDone ? "bg-ink text-white" : "bg-mist"}`} onClick={() => setShowDone(false)}>To do ({todo.length})</button>
-        <button className={`pill ${showDone ? "bg-ink text-white" : "bg-mist"}`} onClick={() => setShowDone(true)}>Done ({done.length})</button>
+        <button className={`pill ${!showDone ? "bg-white text-black" : "bg-mist"}`} onClick={() => setShowDone(false)}>To do ({todo.length})</button>
+        <button className={`pill ${showDone ? "bg-white text-black" : "bg-mist"}`} onClick={() => setShowDone(true)}>Done ({done.length})</button>
       </div>
       <div className="mt-3 space-y-2">
         {list.map((t) => (
-          <div key={t.id} className={`rounded-xl border ${t.status === "done" ? "border-green-200 bg-green-50/40" : "border-line"}`}>
+          <div key={t.id} className={`rounded-xl border ${t.status === "done" ? "border-emerald-400/20 bg-emerald-500/100/5" : "border-line"}`}>
             <div className="flex items-center gap-3 p-3">
               <button
                 aria-label={t.status === "done" ? "Mark as not done" : "Mark as done"}
@@ -56,7 +56,7 @@ export default function TaskList({ tasks: initial, compact = false }: { tasks: S
                 <div className={`text-sm font-semibold ${t.status === "done" ? "text-ink-soft line-through" : ""}`}>{t.title}</div>
                 <div className="text-xs text-ink-soft">{t.category} · {t.effort}</div>
               </button>
-              <span className="pill shrink-0 bg-green-50 font-bold text-good">+{t.impact}</span>
+              <span className="pill shrink-0 bg-emerald-500/100/10 font-bold text-good">+{t.impact}</span>
             </div>
             {open === t.id && (
               <div className="space-y-3 border-t border-line p-4">

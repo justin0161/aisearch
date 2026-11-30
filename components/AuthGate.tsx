@@ -73,7 +73,7 @@ export default function AuthGate({
           <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
         </div>
         {state === "sent" ? (
-          <p className="rounded-xl bg-green-50 p-3 text-sm text-good">
+          <p className="rounded-xl bg-emerald-500/100/10 p-3 text-sm text-good">
             Check <b>{email}</b> for your sign-in link. It unlocks this exact scan.
           </p>
         ) : (

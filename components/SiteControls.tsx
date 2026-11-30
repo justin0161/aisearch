@@ -25,7 +25,7 @@ export function RescanButton({ siteId }: { siteId: string }) {
       >
         {busy ? (
           <>
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> Asking every AI…
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#0b0e1a]/40 border-t-white" /> Asking every AI…
           </>
         ) : (
           "↻ Rescan now"

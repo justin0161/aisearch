@@ -23,10 +23,10 @@ function MiniMock() {
       <div className="card-lg p-5">
         <div className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Your grade</div>
         <div className="mt-3 flex items-center gap-4">
-          <div className="grid h-20 w-20 place-items-center rounded-2xl bg-amber-50 text-5xl font-black text-amber-600">C</div>
+          <div className="grid h-20 w-20 place-items-center rounded-2xl bg-amber-500/10 text-5xl font-black text-amber-300">C</div>
           <div>
             <div className="text-3xl font-extrabold">54<span className="text-base text-ink-soft">/100</span></div>
-            <div className="text-sm font-semibold text-emerald-600">▲ +12 this month</div>
+            <div className="text-sm font-semibold text-emerald-300">▲ +12 this month</div>
           </div>
         </div>
         <p className="mt-4 text-sm text-ink-soft">One simple score for how often AI recommends you — tracked every week.</p>
@@ -34,7 +34,7 @@ function MiniMock() {
       <div className="card-lg p-5">
         <div className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Who AI recommends</div>
         <div className="mt-3 space-y-2.5">
-          {[["Northbeam", 78, "#cbd5e1"], ["You", 54, "linear-gradient(90deg,#4f46e5,#a855f7)"], ["Lumora", 41, "#cbd5e1"]].map(([n, v, c]) => (
+          {[["Northbeam", 78, "rgba(255,255,255,0.16)"], ["You", 54, "linear-gradient(90deg,#8b5cf6,#38bdf8)"], ["Lumora", 41, "rgba(255,255,255,0.16)"]].map(([n, v, c]) => (
             <div key={n as string}>
               <div className="flex justify-between text-sm"><span className={n === "You" ? "font-bold text-brand" : "font-medium"}>{n}</span><span className="font-bold">{v}%</span></div>
               <div className="mt-1 h-2.5 rounded-full bg-mist"><div className="h-full rounded-full" style={{ width: `${v}%`, background: c as string }} /></div>
@@ -48,7 +48,7 @@ function MiniMock() {
         <div className="mt-3 space-y-2">
           {[["⭐", "Get on the review sites AI trusts", 12], ["🏷️", "Make products readable by AI", 10], ["🤖", "Let ChatGPT visit your store", 15]].map(([i, t, p]) => (
             <div key={t as string} className="flex items-center gap-2 rounded-xl bg-mist px-3 py-2 text-sm">
-              <span>{i}</span><span className="flex-1 font-medium">{t}</span><span className="font-bold text-emerald-600">+{p}</span>
+              <span>{i}</span><span className="flex-1 font-medium">{t}</span><span className="font-bold text-emerald-300">+{p}</span>
             </div>
           ))}
         </div>
@@ -126,7 +126,7 @@ export default async function Home() {
       </section>
 
       {/* What you get */}
-      <section className="bg-white py-20">
+      <section className="border-y border-white/[0.06] bg-white/[0.015] py-20">
         <div className="mx-auto max-w-6xl px-4">
           <div className="text-center">
             <div className="text-sm font-semibold uppercase tracking-wider text-brand">What you get</div>
@@ -156,11 +156,11 @@ export default async function Home() {
 
       {/* Final CTA */}
       <section className="px-4 pb-20">
-        <div className="hero-dark relative mx-auto max-w-5xl overflow-hidden rounded-[2rem] px-6 py-14 text-center text-white">
+        <div className="hero-dark glow-border relative mx-auto max-w-5xl overflow-hidden rounded-[2rem] border border-white/10 bg-white/[0.02] px-6 py-14 text-center text-white">
           <div className="grid-bg pointer-events-none absolute inset-0" aria-hidden />
           <h2 className="relative text-3xl font-extrabold sm:text-4xl">Be the store AI recommends.</h2>
           <p className="relative mx-auto mt-3 max-w-xl text-white/70">Free scan. Clear grade. A plan you can act on today.</p>
-          <a href="#top" className="relative mt-7 inline-flex rounded-2xl bg-white px-7 py-4 font-bold text-ink shadow-xl transition hover:scale-[1.02]">Scan my store free →</a>
+          <a href="#top" className="relative mt-7 inline-flex rounded-2xl bg-white px-7 py-4 font-bold text-black shadow-[0_8px_40px_-8px_rgba(255,255,255,0.5)] transition hover:scale-[1.02]">Scan my store free →</a>
         </div>
       </section>
     </main>

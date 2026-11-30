@@ -100,7 +100,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <p className="mb-5 text-sm text-ink-soft">Everything here is live: every scan reads it straight from Supabase. Add data and the app gets smarter — no deploy needed.</p>
       <nav className="mb-6 flex flex-wrap gap-1.5">
         {TABS.map((t) => (
-          <Link key={t.key} href={`/admin?tab=${t.key}`} className={`btn py-1.5 ${t.key === tab ? "bg-ink text-white" : "border border-line bg-white"}`}>
+          <Link key={t.key} href={`/admin?tab=${t.key}`} className={`btn py-1.5 ${t.key === tab ? "bg-white text-black" : "border border-line bg-panel"}`}>
             {t.label}
           </Link>
         ))}
